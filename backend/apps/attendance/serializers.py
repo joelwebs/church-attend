@@ -40,7 +40,6 @@ class AssistedCheckInSerializer(serializers.Serializer):
     service_id = serializers.UUIDField()
 
 
-
 class AttendanceSerializer(serializers.ModelSerializer):
     member_name = serializers.CharField(
         source="member.full_name",
@@ -64,8 +63,10 @@ class AttendanceSerializer(serializers.ModelSerializer):
             "recorded_by",
             "check_in_time",
             "gps_verified",
-            "latitude",
-            "longitude",
+            "gps_accuracy_meters",
+            "sync_status",
+            "synced_at",
+            "sync_attempts",
             "created_at",
         ]
         read_only_fields = fields
