@@ -1,6 +1,5 @@
+
 import {
-  createContext,
-  useContext,
   useEffect,
   useState,
   type ReactNode,
@@ -18,7 +17,7 @@ import {
   logoutStaff,
 } from "../api/auth";
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { AuthContext } from "./auth-context";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -79,14 +78,4 @@ export function AuthProvider({ children }: AuthProviderProps) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth(): AuthContextType {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-
-  return context;
 }
