@@ -169,6 +169,16 @@ if "test" in sys.argv:
 
 GOOGLE_SPREADSHEET_ID = env("GOOGLE_SPREADSHEET_ID")
 
+GOOGLE_SPREADSHEET_ID_2026 = env(
+    "GOOGLE_SPREADSHEET_ID_2026",
+    default="",
+)
+
+GOOGLE_SPREADSHEET_ID_2026 = env(
+    "GOOGLE_SPREADSHEET_ID_2026",
+    default="",
+)
+
 GOOGLE_SHEETS_CREDENTIALS = BASE_DIR / env(
     "GOOGLE_SHEETS_CREDENTIALS",
     default="secrets/google-service-account.json",
