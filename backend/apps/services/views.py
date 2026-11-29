@@ -3,6 +3,7 @@ from io import BytesIO
 
 import qrcode
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -29,7 +30,12 @@ class ServiceViewSet(viewsets.ModelViewSet):
     pagination_class = ServicePagination
 
     http_method_names = [
-        "get", "post", "put", "patch", "head", "options"
+        "get",
+        "post",
+        "put",
+        "patch",
+        "head",
+        "options",
     ]
 
     def get_queryset(self):
@@ -54,17 +60,21 @@ class ServiceViewSet(viewsets.ModelViewSet):
         service = self.get_object()
 
         if service.status == Service.Status.CANCELLED:
-            raise ValidationError("Cancelled services cannot be opened.")
+            raise ValidationError(
+                "Cancelled services cannot be opened."
+            )
 
         if service.status == Service.Status.CLOSED:
-            raise ValidationError("Closed services cannot be reopened.")
+            raise ValidationError(
+                "Closed services cannot be reopened."
+            )
 
         service.status = Service.Status.OPEN
         service.save(update_fields=["status", "updated_at"])
 
-        return Response(
-            {"message": "Service opened successfully."}
-        )
+        return Response({
+            "message": "Service opened successfully."
+        })
 
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
@@ -73,11 +83,13 @@ class ServiceViewSet(viewsets.ModelViewSet):
         service.status = Service.Status.CLOSED
         service.save(update_fields=["status", "updated_at"])
 
-        service.qr_tokens.filter(is_active=True).update(is_active=False)
-
-        return Response(
-            {"message": "Service closed successfully."}
+        service.qr_tokens.filter(is_active=True).update(
+            is_active=False
         )
+
+        return Response({
+            "message": "Service closed successfully."
+        })
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -86,11 +98,13 @@ class ServiceViewSet(viewsets.ModelViewSet):
         service.status = Service.Status.CANCELLED
         service.save(update_fields=["status", "updated_at"])
 
-        service.qr_tokens.filter(is_active=True).update(is_active=False)
-
-        return Response(
-            {"message": "Service cancelled successfully."}
+        service.qr_tokens.filter(is_active=True).update(
+            is_active=False
         )
+
+        return Response({
+            "message": "Service cancelled successfully."
+        })
 
     @action(detail=True, methods=["post"])
     def generate_qr(self, request, pk=None):
@@ -103,14 +117,20 @@ class ServiceViewSet(viewsets.ModelViewSet):
 
         now = timezone.now()
 
-        if now < service.attendance_start or now > service.attendance_end:
+        if (
+            now < service.attendance_start
+            or now > service.attendance_end
+        ):
             raise ValidationError(
                 "The attendance window is not currently open."
             )
 
-        # Revoke previous tokens to prevent multiple active QR codes.
-        service.qr_tokens.filter(is_active=True).update(is_active=False)
+        # Revoke previous active QR tokens.
+        service.qr_tokens.filter(is_active=True).update(
+            is_active=False
+        )
 
+        # Generate a new secure token.
         raw_token = ServiceQRToken.generate_token()
 
         qr_token = ServiceQRToken.objects.create(
@@ -120,23 +140,26 @@ class ServiceViewSet(viewsets.ModelViewSet):
             created_by=request.user,
         )
 
-        # The QR contains only the public check-in route and raw token.
-        # Configure FRONTEND_CHECKIN_URL in Django settings.
-        from django.conf import settings
-
+        # Build the public Check-In URL.
         frontend_url = getattr(
             settings,
             "FRONTEND_CHECKIN_URL",
             "http://localhost:5173/check-in",
         )
 
-        qr_url = f"{frontend_url}?token={raw_token}"
+        check_in_url = (
+            f"{frontend_url.rstrip('/')}?token={raw_token}"
+        )
 
-        qr = qrcode.make(qr_url)
+        # Generate QR code from the exact same Check-In URL.
+        qr = qrcode.make(check_in_url)
+
         buffer = BytesIO()
         qr.save(buffer, format="PNG")
 
-        qr_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
+        qr_image = base64.b64encode(
+            buffer.getvalue()
+        ).decode("utf-8")
 
         return Response(
             {
@@ -144,6 +167,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
                 "service_id": str(service.id),
                 "qr_token_id": str(qr_token.id),
                 "qr_code": f"data:image/png;base64,{qr_image}",
+                "check_in_url": check_in_url,
                 "expires_at": qr_token.expires_at,
             },
             status=status.HTTP_201_CREATED,
@@ -153,9 +177,9 @@ class ServiceViewSet(viewsets.ModelViewSet):
     def revoke_qr(self, request, pk=None):
         service = self.get_object()
 
-        updated = service.qr_tokens.filter(is_active=True).update(
-            is_active=False
-        )
+        updated = service.qr_tokens.filter(
+            is_active=True
+        ).update(is_active=False)
 
         return Response({
             "message": "QR tokens revoked successfully.",
@@ -166,6 +190,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
 class PublicServiceQRViewSet(viewsets.ViewSet):
     """
     Public endpoint for validating a QR token.
+
     Does not expose staff-only service management.
     """
 
@@ -176,7 +201,9 @@ class PublicServiceQRViewSet(viewsets.ViewSet):
         raw_token = request.query_params.get("token")
 
         if not raw_token:
-            raise ValidationError({"token": "QR token is required."})
+            raise ValidationError({
+                "token": "QR token is required."
+            })
 
         token_hash = ServiceQRToken.hash_token(raw_token)
 
@@ -187,7 +214,12 @@ class PublicServiceQRViewSet(viewsets.ViewSet):
 
         if not qr_token.is_valid():
             return Response(
-                {"valid": False, "message": "This QR code is expired or invalid."},
+                {
+                    "valid": False,
+                    "message": (
+                        "This QR code is expired or invalid."
+                    ),
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

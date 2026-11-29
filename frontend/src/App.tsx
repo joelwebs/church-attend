@@ -1,3 +1,4 @@
+
 import { Routes, Route, Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
 
@@ -6,8 +7,9 @@ import DashboardPage from "./pages/DashboardPage";
 import MembersPage from "./pages/MembersPage";
 import AttendancePage from "./pages/AttendancePage";
 import ServicesPage from "./pages/ServicesPage";
+import CheckInPage from "./pages/CheckInPage";
 
-import { useAuth } from "./context/AuthContext";
+import { useAuth } from "./context/useAuth";
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -26,10 +28,8 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <Routes>
-      {/* Public Route */}
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Protected Routes */}
       <Route
         path="/dashboard"
         element={
@@ -66,9 +66,25 @@ export default function App() {
         }
       />
 
-      {/* Default Routes */}
+      <Route path="/check-in" element={<CheckInPage />} />
+
+      <Route
+        path="/attendance"
+        element={
+          <ProtectedRoute>
+            <AttendancePage />
+          </ProtectedRoute>
+        }
+      />
+
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="/members/new" element={<Navigate to="/members" replace />} />
+
+      {/* Redirect old registration links to the Members page */}
+      <Route
+        path="/members/new"
+        element={<Navigate to="/members" replace />}
+      />
+
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
