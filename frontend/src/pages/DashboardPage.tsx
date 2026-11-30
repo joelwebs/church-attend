@@ -13,19 +13,32 @@ import {
   UserPlus,
   CalendarPlus,
   BarChart3,
+  LogOut,
+  MapPinCheck,
 } from "lucide-react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
 import "../styles/dashboard.css";
 
 const stats = [
-  { title: "Total Members", value: "250", icon: Users, color: "blue" },
+  {
+    title: "Total Members",
+    value: "250",
+    icon: Users,
+    color: "blue",
+  },
   {
     title: "Today's Attendance",
     value: "186",
     icon: ClipboardCheck,
     color: "green",
   },
-  { title: "Active Services", value: "2", icon: CalendarDays, color: "orange" },
+  {
+    title: "Active Services",
+    value: "2",
+    icon: CalendarDays,
+    color: "orange",
+  },
   {
     title: "Attendance Rate",
     value: "74.4%",
@@ -39,19 +52,35 @@ const navigation = [
   { label: "Members", path: "/members" },
   { label: "Attendance", path: "/attendance" },
   { label: "Services", path: "/services" },
+  { label: "Check-In", path: "/check-in" },
 ];
 
 export default function DashboardPage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { logout } = useAuth();
+  const navigate = useNavigate();
 
   function closeMenu() {
     setMenuOpen(false);
+  }
+
+  async function handleLogout() {
+    closeMenu();
+
+    try {
+      await logout();
+    } catch {
+      // Continue to login even if the logout request fails.
+    } finally {
+      navigate("/login", { replace: true });
+    }
   }
 
   return (
     <div className="dashboard">
       {menuOpen && (
         <button
+          type="button"
           className="sidebar-overlay"
           aria-label="Close navigation menu"
           onClick={closeMenu}
@@ -64,6 +93,7 @@ export default function DashboardPage() {
           <h2>ChurchAttend</h2>
 
           <button
+            type="button"
             className="sidebar-close"
             onClick={closeMenu}
             aria-label="Close menu"
@@ -79,6 +109,7 @@ export default function DashboardPage() {
             <NavLink
               key={item.path}
               to={item.path}
+              end={item.path === "/dashboard"}
               onClick={closeMenu}
               className={({ isActive }) =>
                 `nav-item ${isActive ? "active" : ""}`
@@ -91,12 +122,22 @@ export default function DashboardPage() {
 
         <div className="sidebar-bottom">
           <span>Church Administration</span>
+
+          <button
+            type="button"
+            className="logout-button"
+            onClick={handleLogout}
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
         </div>
       </aside>
 
       <main className="dashboard-main">
         <header className="dashboard-header">
           <button
+            type="button"
             className="mobile-menu"
             aria-label="Open navigation menu"
             aria-expanded={menuOpen}
@@ -111,6 +152,7 @@ export default function DashboardPage() {
           </div>
 
           <button
+            type="button"
             className="notification-button"
             aria-label="Notifications"
           >
@@ -154,7 +196,11 @@ export default function DashboardPage() {
             <h2>Quick Actions</h2>
 
             <div className="quick-actions">
-              <Link to="/members" className="action-button">
+              <Link
+                to="/members"
+                className="action-button"
+                onClick={closeMenu}
+              >
                 <UserPlus size={18} />
                 Register Member
               </Link>
@@ -175,6 +221,15 @@ export default function DashboardPage() {
               >
                 <BarChart3 size={18} />
                 View Attendance
+              </Link>
+
+              <Link
+                to="/check-in"
+                className="action-button"
+                onClick={closeMenu}
+              >
+                <MapPinCheck size={18} />
+                Check-In
               </Link>
 
               <Link

@@ -1,4 +1,6 @@
+
 from datetime import date
+import logging
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -26,6 +28,10 @@ from .utils import (
     validate_service_qr,
     verify_church_location,
 )
+from .google_sheets import sync_attendance_record
+
+
+logger = logging.getLogger(__name__)
 
 
 def check_service_is_open(service):
@@ -47,11 +53,24 @@ def check_service_is_open(service):
 
 
 def save_attendance(**kwargs):
+    """
+    Create an attendance record, synchronize it with Google Sheets,
+    and delete it from Neon only after successful synchronization.
+    """
+
+    print("\n========== SAVE ATTENDANCE CALLED ==========")
+    print("Attendance data:", kwargs)
+
+    logger.info("Attendance creation started.")
+
+    # Step 1: Create attendance in Neon.
     try:
         with transaction.atomic():
-            return Attendance.objects.create(**kwargs)
+            attendance = Attendance.objects.create(**kwargs)
 
     except IntegrityError:
+        logger.warning("Duplicate attendance attempt.")
+
         raise ValidationError(
             {
                 "attendance": (
@@ -60,10 +79,116 @@ def save_attendance(**kwargs):
             }
         )
 
+    print("Attendance created:", attendance.id)
+
+    # Step 2: Record synchronization attempt.
+    attendance.sync_attempts += 1
+
+    attendance.save(
+        update_fields=["sync_attempts"]
+    )
+
+    print("Synchronization attempt:", attendance.sync_attempts)
+
+    # Step 3: Synchronize with Google Sheets.
+    try:
+        print("\n========== GOOGLE SHEETS SYNC STARTING ==========")
+        print("Attendance ID:", attendance.id)
+
+        logger.info(
+            "Starting Google Sheets sync for attendance %s",
+            attendance.id,
+        )
+
+        sync_result = sync_attendance_record(attendance)
+
+        print("Google Sheets result:", sync_result)
+        print("========== GOOGLE SHEETS SYNC SUCCESS ==========")
+
+        logger.info(
+            "Google Sheets sync succeeded for attendance %s",
+            attendance.id,
+        )
+
+    except Exception as error:
+        print("\n========== GOOGLE SHEETS SYNC FAILED ==========")
+        print("Error:", str(error))
+
+        logger.exception(
+            "Google Sheets sync failed for attendance %s",
+            attendance.id,
+        )
+
+        # Preserve the record if synchronization fails.
+        attendance.sync_status = "failed"
+        attendance.last_sync_error = str(error)
+
+        attendance.save(
+            update_fields=[
+                "sync_status",
+                "last_sync_error",
+            ]
+        )
+
+        return attendance
+
+    # Step 4: Mark synchronization successful.
+    attendance.sync_status = "synced"
+    attendance.synced_at = timezone.now()
+    attendance.last_sync_error = ""
+
+    attendance.save(
+        update_fields=[
+            "sync_status",
+            "synced_at",
+            "last_sync_error",
+        ]
+    )
+
+    print("Attendance marked as synced:", attendance.id)
+
+    # Step 5: Delete only after successful synchronization.
+    try:
+        deleted_id = attendance.id
+
+        attendance.delete()
+
+        print("Attendance deleted from Neon:", deleted_id)
+
+        logger.info(
+            "Attendance %s deleted after successful sync.",
+            deleted_id,
+        )
+
+    except Exception as error:
+        print("\n========== NEON DELETION FAILED ==========")
+        print("Error:", str(error))
+
+        logger.exception(
+            "Neon deletion failed for attendance %s",
+            attendance.id,
+        )
+
+        attendance.sync_status = "failed"
+        attendance.last_sync_error = (
+            "Google Sheets synchronization succeeded, "
+            f"but Neon deletion failed: {error}"
+        )
+
+        attendance.save(
+            update_fields=[
+                "sync_status",
+                "last_sync_error",
+            ]
+        )
+
+    return attendance
+
 
 def validate_uuid_param(value, field_name):
     try:
         return UUIDField().run_validation(value)
+
     except ValidationError:
         raise ValidationError(
             {field_name: "Enter a valid UUID."}
@@ -114,6 +239,8 @@ class SelfCheckInView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        print("\n========== SELF CHECK-IN REQUEST RECEIVED ==========")
+
         serializer = SelfCheckInSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -126,6 +253,7 @@ class SelfCheckInView(APIView):
                 pk=data["member_id"],
                 is_active=True,
             )
+
         except Member.DoesNotExist:
             raise NotFound("Member not found or inactive.")
 
@@ -146,9 +274,17 @@ class SelfCheckInView(APIView):
             gps_accuracy_meters=data["accuracy_meters"],
         )
 
+        if attendance.sync_status == "failed":
+            message = (
+                "Attendance recorded, but Google Sheets synchronization "
+                "failed. The record has been retained for retry."
+            )
+        else:
+            message = "Attendance recorded successfully."
+
         return Response(
             {
-                "message": "Attendance recorded successfully.",
+                "message": message,
                 "attendance": AttendanceSerializer(attendance).data,
             },
             status=status.HTTP_201_CREATED,
@@ -159,6 +295,8 @@ class AssistedCheckInView(APIView):
     permission_classes = [IsChurchStaff]
 
     def post(self, request):
+        print("\n========== ASSISTED CHECK-IN REQUEST RECEIVED ==========")
+
         serializer = AssistedCheckInSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -169,11 +307,13 @@ class AssistedCheckInView(APIView):
                 pk=data["member_id"],
                 is_active=True,
             )
+
         except Member.DoesNotExist:
             raise NotFound("Member not found or inactive.")
 
         try:
             service = Service.objects.get(pk=data["service_id"])
+
         except Service.DoesNotExist:
             raise NotFound("Service not found.")
 
@@ -187,9 +327,18 @@ class AssistedCheckInView(APIView):
             gps_verified=False,
         )
 
+        if attendance.sync_status == "failed":
+            message = (
+                "Assisted attendance recorded, but Google Sheets "
+                "synchronization failed. The record has been retained "
+                "for retry."
+            )
+        else:
+            message = "Assisted attendance recorded successfully."
+
         return Response(
             {
-                "message": "Assisted attendance recorded successfully.",
+                "message": message,
                 "attendance": AttendanceSerializer(attendance).data,
             },
             status=status.HTTP_201_CREATED,
@@ -210,25 +359,33 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = super().get_queryset()
         params = self.request.query_params
 
-        # Filter by service
+        # Filter by service.
         service_id = params.get("service")
+
         if service_id:
             service_id = validate_uuid_param(
                 service_id,
                 "service",
             )
-            queryset = queryset.filter(service_id=service_id)
 
-        # Filter by member
+            queryset = queryset.filter(
+                service_id=service_id
+            )
+
+        # Filter by member.
         member_id = params.get("member")
+
         if member_id:
             member_id = validate_uuid_param(
                 member_id,
                 "member",
             )
-            queryset = queryset.filter(member_id=member_id)
 
-        # Search member name, membership number or service name
+            queryset = queryset.filter(
+                member_id=member_id
+            )
+
+        # Search member name, membership number or service name.
         search = params.get("search", "").strip()
 
         if search:
@@ -240,7 +397,7 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
                 | Q(service__name__icontains=search)
             )
 
-        # Filter by check-in method
+        # Filter by check-in method.
         method = params.get("method")
 
         if method:
@@ -255,9 +412,11 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
                     }
                 )
 
-            queryset = queryset.filter(check_in_method=method)
+            queryset = queryset.filter(
+                check_in_method=method
+            )
 
-        # Filter by Google Sheets synchronization status
+        # Filter by synchronization status.
         sync_status = params.get("sync_status")
 
         if sync_status:
@@ -272,10 +431,13 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
                     }
                 )
 
-            queryset = queryset.filter(sync_status=sync_status)
+            queryset = queryset.filter(
+                sync_status=sync_status
+            )
 
-        # Filter by start date
+        # Filter by start date.
         date_from_value = params.get("date_from")
+        date_from = None
 
         if date_from_value:
             date_from = parse_date(date_from_value)
@@ -289,7 +451,7 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
                 check_in_time__date__gte=date_from
             )
 
-        # Filter by end date
+        # Filter by end date.
         date_to_value = params.get("date_to")
 
         if date_to_value:
@@ -300,7 +462,7 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
                     {"date_to": "Use YYYY-MM-DD format."}
                 )
 
-            if date_from_value and date_from > date_to:
+            if date_from and date_from > date_to:
                 raise ValidationError(
                     {
                         "date_to": (
@@ -313,16 +475,25 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
                 check_in_time__date__lte=date_to
             )
 
-        # Filter by month, e.g. 2026-11
+        # Filter by month, e.g. 2026-11.
         month = params.get("month")
 
         if month:
             try:
-                year, month_number = map(int, month.split("-"))
+                year, month_number = map(
+                    int,
+                    month.split("-"),
+                )
+
                 date(year, month_number, 1)
+
             except (ValueError, TypeError):
                 raise ValidationError(
-                    {"month": "Use YYYY-MM format, for example 2026-11."}
+                    {
+                        "month": (
+                            "Use YYYY-MM format, for example 2026-11."
+                        )
+                    }
                 )
 
             queryset = queryset.filter(
