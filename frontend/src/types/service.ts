@@ -42,5 +42,6 @@ export interface GeneratedQRCode {
   service_id: string;
   qr_token_id: string;
   qr_code: string;
+  check_in_url: string;
   expires_at: string;
 }
