@@ -133,6 +133,11 @@ CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5173",
 ]
 
+FRONTEND_CHECKIN_URL = env(
+    "FRONTEND_CHECKIN_URL",
+    default="http://localhost:5173/check-in",
+)
+
 LANGUAGE_CODE = "en-us"
 
 TIME_ZONE = "Africa/Accra"
@@ -159,3 +164,12 @@ if "test" in sys.argv:
             "NAME": BASE_DIR / "test_db.sqlite3",
         }
     }
+    
+# GOOGLE SHEETS CONFIGURATION
+
+GOOGLE_SPREADSHEET_ID = env("GOOGLE_SPREADSHEET_ID")
+
+GOOGLE_SHEETS_CREDENTIALS = BASE_DIR / env(
+    "GOOGLE_SHEETS_CREDENTIALS",
+    default="secrets/google-service-account.json",
+)
