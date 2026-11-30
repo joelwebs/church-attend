@@ -1,3 +1,4 @@
+
 from django.conf import settings
 from django.db import models
 
@@ -7,6 +8,12 @@ class Attendance(models.Model):
     CHECK_IN_METHODS = [
         ("self", "Self Check-in"),
         ("assisted", "Usher Assisted"),
+    ]
+
+    SYNC_STATUS = [
+        ("pending", "Pending"),
+        ("synced", "Synced"),
+        ("failed", "Failed"),
     ]
 
     member = models.ForeignKey(
@@ -59,16 +66,38 @@ class Attendance(models.Model):
         blank=True,
     )
 
+    # Google Sheets synchronization metadata
+    sync_status = models.CharField(
+        max_length=20,
+        choices=SYNC_STATUS,
+        default="pending",
+        db_index=True,
+    )
+
+    synced_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    sync_attempts = models.PositiveIntegerField(default=0)
+
+    last_sync_error = models.TextField(
+        blank=True,
+        default="",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-check_in_time"]
+
         constraints = [
             models.UniqueConstraint(
                 fields=["member", "service"],
                 name="unique_member_service_attendance",
             )
         ]
+
         indexes = [
             models.Index(
                 fields=["service", "check_in_time"],
