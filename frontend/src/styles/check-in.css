@@ -1,4 +1,3 @@
-
 * {
   box-sizing: border-box;
 }
@@ -6,7 +5,7 @@
 .checkin-page {
   min-height: 100vh;
   width: 100%;
-  padding: 40px 18px;
+  padding: 10px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -19,18 +18,19 @@
 .checkin-loading-card {
   width: 100%;
   max-width: 560px;
-  padding: 32px;
+  padding: 10px;
   background: #ffffff;
   border: 1px solid #e5e7eb;
-  border-radius: 18px;
+  border-radius: 8px;
   box-shadow: 0 8px 35px rgba(15, 23, 42, 0.06);
 }
 
 .checkin-brand {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 11px;
-  padding-bottom: 25px;
+  padding-bottom: 10px;
   border-bottom: 1px solid #edf0f3;
   font-size: 17px;
   font-weight: 750;
@@ -43,9 +43,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  border-radius: 12px;
-  background: #eaf1ff;
-  color: #1d4ed8;
+  border-radius: 4px;
 }
 
 .checkin-secure-label {
@@ -54,7 +52,7 @@
   align-items: center;
   gap: 5px;
   color: #15803d;
-  font-size: 11px;
+  font-size: 08px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -71,9 +69,7 @@
   align-items: center;
   justify-content: center;
   margin: 0 auto 15px;
-  border-radius: 18px;
-  background: #eff4ff;
-  color: #1d4ed8;
+
 }
 
 .checkin-heading h1 {
@@ -415,11 +411,12 @@
 
 .checkin-privacy-note {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 7px;
   margin: 12px 0 0;
   color: #64748b;
-  font-size: 11px;
+  font-size: 08px;
   line-height: 1.5;
 }
 
@@ -434,7 +431,7 @@
   gap: 10px;
   padding: 13px;
   margin-top: 18px;
-  border-radius: 10px;
+  border-radius: 06px;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -466,7 +463,7 @@
   margin-top: 26px;
   padding: 13px 18px;
   border: 1px solid #1d4ed8;
-  border-radius: 10px;
+  border-radius: 06px;
   background: #1d4ed8;
   color: #ffffff;
   font: inherit;

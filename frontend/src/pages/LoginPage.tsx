@@ -1,10 +1,8 @@
-
 import { useState, type FormEvent } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   LockKeyhole,
   Mail,
-  Church,
   Eye,
   EyeOff,
   Loader2,
@@ -21,6 +19,7 @@ export default function LoginPage() {
 
   const { login, isLoading } = useAuth();
   const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -49,21 +48,50 @@ export default function LoginPage() {
     <main className="login-page">
       <motion.section
         className="login-card"
-        initial={{ opacity: 0, y: 25 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        initial={
+          shouldReduceMotion
+            ? false
+            : { opacity: 0, y: 25, scale: 0.98 }
+        }
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
       >
         <div className="login-brand">
-          <div className="brand-icon">
-            <Church size={30} />
-          </div>
-          <h1>ChurchAttend</h1>
-          <p>Church Attendance Management</p>
+          <motion.div
+            className="brand-logo-wrapper"
+            initial={
+              shouldReduceMotion
+                ? false
+                : { opacity: 0, scale: 0.65, rotate: -12 }
+            }
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            transition={{
+              duration: 0.7,
+              delay: 0.15,
+              ease: "backOut",
+            }}
+          >
+            <img
+              src="/church-attend-icon.png"
+              alt="Church Attend logo"
+              className="brand-logo"
+            />
+          </motion.div>
+
+          <motion.h1
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35, duration: 0.5 }}
+          >
+            Church Attend
+          </motion.h1>
+
+          <p>Church Attendance, made Simple.</p>
         </div>
 
         <div className="login-heading">
           <h2>Welcome back</h2>
-          <p>Sign in to access your staff dashboard.</p>
+          <p>Sign in to continue to your workspace.</p>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -74,8 +102,10 @@ export default function LoginPage() {
           )}
 
           <label htmlFor="username">Username</label>
+
           <div className="login-input">
             <Mail size={19} />
+
             <input
               id="username"
               type="text"
@@ -88,8 +118,10 @@ export default function LoginPage() {
           </div>
 
           <label htmlFor="password">Password</label>
+
           <div className="login-input">
             <LockKeyhole size={19} />
+
             <input
               id="password"
               type={showPassword ? "text" : "password"}
@@ -99,6 +131,7 @@ export default function LoginPage() {
               autoComplete="current-password"
               required
             />
+
             <button
               type="button"
               className="password-toggle"
@@ -126,7 +159,7 @@ export default function LoginPage() {
         </form>
 
         <p className="login-footer">
-          ChurchAttend © 2027
+          Church Attend © 2027
         </p>
       </motion.section>
     </main>

@@ -735,7 +735,7 @@ export default function ServicesPage() {
                 <div className="service-card-footer">
                   {service.status === "scheduled" && (
                     <>
-                      <Button
+                      <Button id="open-service"
                         size="small"
                         onClick={() =>
                           handleServiceAction(service.id, "open")
@@ -743,10 +743,11 @@ export default function ServicesPage() {
                         loading={actionLoading === service.id}
                       >
                         <CheckCircle size={15} />
-                        Open Service
+                         Open Service
                       </Button>
 
                       <Button
+                        id="open-service"
                         size="small"
                         variant="outline"
                         leftIcon={<Pencil size={15} />}
@@ -756,6 +757,7 @@ export default function ServicesPage() {
                       </Button>
 
                       <Button
+                        id="open-service"
                         size="small"
                         variant="danger"
                         leftIcon={<Ban size={15} />}
@@ -918,11 +920,13 @@ export default function ServicesPage() {
                 </button>
 
                 <Button
+                  id="revoke-qr"
                   variant="danger"
                   onClick={handleRevokeQR}
                   loading={actionLoading === qrData.service_id}
                 >
                   <Ban size={16} />
+                  
                   Revoke QR Code
                 </Button>
               </div>
