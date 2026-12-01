@@ -43,7 +43,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  border-radius: 12px;
+  border-radius: 4px;
   background: #eaf1ff;
   color: #1d4ed8;
 }
@@ -54,7 +54,7 @@
   align-items: center;
   gap: 5px;
   color: #15803d;
-  font-size: 11px;
+  font-size: 08px;
   font-weight: 650;
   white-space: nowrap;
 }
