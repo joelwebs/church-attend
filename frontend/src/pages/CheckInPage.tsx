@@ -539,7 +539,7 @@ export default function CheckInPage() {
                         <div className="checkin-brand-icon">
                             <img src="/church.png" alt="Church Attend logo" style={{ width: 24, height: 24, objectFit: "contain" }} />
                         </div>
-                        <span>ChurchAttend</span>
+                        <span>Church Attend</span>
                     </div>
 
                     <div className="checkin-status-icon error">
@@ -627,20 +627,13 @@ export default function CheckInPage() {
             <section className="checkin-card">
                 <div className="checkin-brand">
                     <div className="checkin-brand-icon">
-                        <img src="/church.png" alt="Church Attend logo" style={{ width: 24, height: 24, objectFit: "contain" }} />
+                        {/* <img src="/church.png" alt="Church Attend logo" style={{ width: 24, height: 24, objectFit: "contain" }} /> */}
                     </div>
-
-                    
-
-                    <span className="checkin-secure-label">
-                        <ShieldCheck size={14} />
-                        Secure check-in
-                    </span>
                 </div>
 
                 <div className="checkin-heading">
                     <div className="checkin-welcome-icon">
-                        <img src="/church.png" alt="Church Attend logo" style={{ width: 28, height: 28, objectFit: "contain" }} />
+                        <img src="/church.png" alt="Church Attend logo" style={{ width: 42, height: 42, objectFit: "contain" }} />
                     </div>
 
                     <h1>Welcome to church!</h1>

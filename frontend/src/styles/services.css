@@ -473,6 +473,24 @@
     white-space: nowrap;
 }
 
+#open-service{
+    background-color: #1e3a8a;
+    border-radius: 4px;
+    padding: 10px;
+    outline: none;
+    color: #ecfdf5;
+    border: none;
+}
+#revoke-qr{
+    background-color: #f32c2cd4;
+    margin-left: 2px;
+    border-radius: 4px;
+    padding: 10px;
+    outline: none;
+    color: #ecfdf5;
+    border: none;
+}
+
 .service-status.scheduled {
     background: #eff6ff;
     color: #1e40af;
