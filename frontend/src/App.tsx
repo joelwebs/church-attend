@@ -10,19 +10,20 @@ import ServicesPage from "./pages/ServicesPage";
 import CheckInPage from "./pages/CheckInPage";
 
 import { useAuth } from "./context/useAuth";
+import SplashScreen from "./components/common/SplashScreen";
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return <p>Loading...</p>;
+    return <SplashScreen />;
   }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  return children;
+  return <>{children}</>;
 }
 
 export default function App() {
@@ -66,20 +67,12 @@ export default function App() {
         }
       />
 
+      {/* Public member self-check-in */}
       <Route path="/check-in" element={<CheckInPage />} />
-
-      <Route
-        path="/attendance"
-        element={
-          <ProtectedRoute>
-            <AttendancePage />
-          </ProtectedRoute>
-        }
-      />
 
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-      {/* Redirect old registration links to the Members page */}
+      {/* Redirect old registration links */}
       <Route
         path="/members/new"
         element={<Navigate to="/members" replace />}
