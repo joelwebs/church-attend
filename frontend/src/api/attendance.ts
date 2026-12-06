@@ -29,3 +29,35 @@ export async function getAttendance(
 
   return data;
 }
+
+export interface BulkAssistedCheckInResult {
+  member_id: string;
+  member_name: string;
+  status: "recorded" | "duplicate" | "error";
+  sync_status?: "synced" | "failed";
+  message: string;
+}
+
+export interface BulkAssistedCheckInResponse {
+  message: string;
+  total_selected: number;
+  recorded: number;
+  duplicates: number;
+  errors: number;
+  results: BulkAssistedCheckInResult[];
+}
+
+export async function bulkAssistedCheckIn(
+  memberIds: string[],
+  serviceId: string
+): Promise<BulkAssistedCheckInResponse> {
+  const response = await apiClient.post<BulkAssistedCheckInResponse>(
+    "/attendance/attendance/assisted/",
+    {
+      member_ids: memberIds,
+      service_id: serviceId,
+    }
+  );
+
+  return response.data;
+}

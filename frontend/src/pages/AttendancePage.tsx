@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   CalendarDays,
@@ -11,16 +12,27 @@ import {
   Search,
   Users,
   AlertCircle,
+  X,
+  UserPlus,
+  Check,
 } from "lucide-react";
 
-import { getAttendance } from "../api/attendance";
+import {
+  getAttendance,
+  bulkAssistedCheckIn,
+  type BulkAssistedCheckInResponse,
+} from "../api/attendance";
+
 import { getServices } from "../api/services";
+import { getMembers } from "../api/members";
 
 import type {
   AttendanceRecord,
-  AttendanceServiceOption,
   PaginatedResponse,
 } from "../types/attendance";
+
+import type { Member } from "../types/member";
+import type { ChurchService } from "../types/service";
 
 import "../styles/attendance.css";
 import BackButton from "../components/common/BackButton";
@@ -110,7 +122,7 @@ const getErrorMessage = (error: unknown): string => {
     }
   }
 
-  return "Unable to load attendance records. Please try again.";
+  return "Something went wrong. Please try again.";
 };
 
 const getRecordSyncStatus = (
@@ -123,9 +135,7 @@ const getRecordSyncStatus = (
 
 export default function AttendancePage() {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
-
-  const [services, setServices] = useState<AttendanceServiceOption[]>([]);
-
+  const [services, setServices] = useState<ChurchService[]>([]);
   const [summary, setSummary] =
     useState<AttendanceSummary>(EMPTY_SUMMARY);
 
@@ -143,8 +153,18 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Bulk assisted check-in state.
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberResults, setMemberResults] = useState<Member[]>([]);
+  const [selectedMembers, setSelectedMembers] = useState<Member[]>([]);
+  const [selectedService, setSelectedService] = useState("");
+  const [memberLoading, setMemberLoading] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkError, setBulkError] = useState("");
+  const [bulkResult, setBulkResult] =
+    useState<BulkAssistedCheckInResponse | null>(null);
 
   // Load attendance records.
   useEffect(() => {
@@ -211,7 +231,7 @@ export default function AttendancePage() {
     refreshKey,
   ]);
 
-  // Load dashboard summary and service options.
+  // Load dashboard summary and currently open services.
   useEffect(() => {
     let cancelled = false;
 
@@ -260,16 +280,24 @@ export default function AttendancePage() {
       try {
         const response = await getServices("", 1);
 
-        if (!cancelled) {
-          setServices(
-            Array.isArray(response?.results)
-              ? response.results
-              : [],
-          );
-        }
+        if (cancelled) return;
+
+        const openServices = (response?.results || []).filter(
+          (service) => service.status === "open",
+        );
+
+        setServices(openServices);
+
+        // Clear selection if the service is no longer open.
+        setSelectedService((current) =>
+          openServices.some((service) => service.id === current)
+            ? current
+            : "",
+        );
       } catch {
         if (!cancelled) {
           setServices([]);
+          setSelectedService("");
         }
       }
     };
@@ -281,6 +309,49 @@ export default function AttendancePage() {
       cancelled = true;
     };
   }, [refreshKey]);
+
+  // Search active members for bulk assisted check-in.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadMembers = async () => {
+      const query = memberSearch.trim();
+
+      if (query.length < 2) {
+        setMemberResults([]);
+        setMemberLoading(false);
+        return;
+      }
+
+      setMemberLoading(true);
+
+      try {
+        const response = await getMembers(query, 1);
+
+        if (!cancelled) {
+          setMemberResults(
+            (response.results || []).filter(
+              (member) => member.is_active && !member.is_deleted,
+            ),
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setMemberResults([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setMemberLoading(false);
+        }
+      }
+    };
+
+    void loadMembers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [memberSearch]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -304,13 +375,85 @@ export default function AttendancePage() {
     setPage(1);
   };
 
+  const addMember = (member: Member) => {
+    setSelectedMembers((previous) => {
+      if (previous.some((item) => item.id === member.id)) {
+        return previous;
+      }
+
+      return [...previous, member];
+    });
+
+    setBulkError("");
+    setBulkResult(null);
+  };
+
+  const removeMember = (memberId: string) => {
+    setSelectedMembers((previous) =>
+      previous.filter((member) => member.id !== memberId),
+    );
+
+    setBulkResult(null);
+  };
+
+  const clearSelectedMembers = () => {
+    setSelectedMembers([]);
+    setBulkResult(null);
+    setBulkError("");
+  };
+
+  const handleBulkCheckIn = async () => {
+    if (selectedMembers.length === 0) {
+      setBulkError("Please select at least one member.");
+      return;
+    }
+
+    if (!selectedService) {
+      setBulkError("Please select an open service.");
+      return;
+    }
+
+    // Check that the selected service is still in the open-service list.
+    const serviceIsOpen = services.some(
+      (service) =>
+        service.id === selectedService && service.status === "open",
+    );
+
+    if (!serviceIsOpen) {
+      setSelectedService("");
+      setBulkError("This service is no longer open. Please select another service.");
+      return;
+    }
+
+    setBulkLoading(true);
+    setBulkError("");
+    setBulkResult(null);
+
+    try {
+      const response = await bulkAssistedCheckIn(
+        selectedMembers.map((member) => member.id),
+        selectedService,
+      );
+
+      setBulkResult(response);
+
+      // Refresh attendance records and summary.
+      setRefreshKey((previous) => previous + 1);
+    } catch (err) {
+      setBulkError(getErrorMessage(err));
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const hasFilters = Boolean(
     search || month || serviceFilter || methodFilter || syncFilter,
   );
 
   return (
     <div className="attendance-page">
-        <BackButton/>
+      <BackButton />
+
       {/* Page header */}
       <div className="attendance-page-header">
         <div>
@@ -378,6 +521,255 @@ export default function AttendancePage() {
           </div>
           <h2>{formatNumber(summary.pending)}</h2>
           <p>Waiting for Google Sheets</p>
+        </div>
+      </div>
+
+      {/* Bulk assisted check-in */}
+      <div className="attendance-bulk-card">
+        <div className="attendance-bulk-heading">
+          <div className="attendance-bulk-title">
+            <div className="attendance-bulk-icon">
+              <UserPlus size={20} />
+            </div>
+
+            <div>
+              <h2 id="bulk-head">Bulk assisted check-in</h2>
+              <p>Select multiple members to record their attendance.</p>
+            </div>
+          </div>
+
+          <span className="attendance-selected-count">
+            {selectedMembers.length} selected
+          </span>
+        </div>
+
+        <div className="attendance-bulk-form">
+          {/* Member search */}
+          <div className="attendance-bulk-search">
+            <label htmlFor="bulk-member-search">
+              Search members
+            </label>
+
+            <div className="attendance-input-wrapper">
+              <Search size={17} />
+
+              <input
+                id="bulk-member-search"
+                type="text"
+                placeholder="Enter at least 2 characters..."
+                value={memberSearch}
+                onChange={(event) => setMemberSearch(event.target.value)}
+              />
+            </div>
+
+            {memberLoading && (
+              <p className="attendance-member-hint">
+                Searching members...
+              </p>
+            )}
+
+            {!memberLoading &&
+              memberSearch.trim().length >= 2 &&
+              memberResults.length === 0 && (
+                <p className="attendance-member-hint">
+                  No active members found.
+                </p>
+              )}
+
+            {memberResults.length > 0 && (
+              <div className="attendance-member-results">
+                {memberResults.map((member) => {
+                  const isSelected = selectedMembers.some(
+                    (item) => item.id === member.id,
+                  );
+
+                  return (
+                    <button
+                      type="button"
+                      key={member.id}
+                      className={`attendance-member-result ${
+                        isSelected ? "selected" : ""
+                      }`}
+                      onClick={() => addMember(member)}
+                      disabled={isSelected}
+                    >
+                      <span className="attendance-member-result-info">
+                        <strong>{member.full_name}</strong>
+                        <small>
+                          {member.membership_number || "No membership number"}
+                        </small>
+                      </span>
+
+                      {isSelected ? (
+                        <Check size={18} />
+                      ) : (
+                        <UserPlus size={18} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Open service selection */}
+          <div className="attendance-bulk-service">
+            <label htmlFor="bulk-service">
+              Select currently open service
+            </label>
+
+            <select
+              id="bulk-service"
+              value={selectedService}
+              onChange={(event) => {
+                setSelectedService(event.target.value);
+                setBulkResult(null);
+                setBulkError("");
+              }}
+              disabled={services.length === 0}
+            >
+              <option value="">Choose an open service</option>
+
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {service.name}-{service.date}
+                </option>
+              ))}
+            </select>
+
+            {services.length === 0 && (
+              <p className="attendance-member-hint">
+                No open services available. Open a service before taking attendance.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Selected members */}
+        <div className="attendance-selected-members">
+          <div className="attendance-selected-heading">
+            <h3>Selected members</h3>
+
+            {selectedMembers.length > 0 && (
+              <button
+                type="button"
+                onClick={clearSelectedMembers}
+                className="attendance-clear-button"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+
+          {selectedMembers.length === 0 ? (
+            <p className="attendance-empty-selected">
+              No members selected yet. Search and add members above.
+            </p>
+          ) : (
+            <div className="attendance-selected-list">
+              {selectedMembers.map((member) => (
+                <div
+                  key={member.id}
+                  className="attendance-selected-member"
+                >
+                  <div>
+                    <strong>{member.full_name}</strong>
+                    <small>
+                      {member.membership_number || "No membership number"}
+                    </small>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => removeMember(member.id)}
+                    aria-label={`Remove ${member.full_name}`}
+                    title="Remove member"
+                  >
+                    <X size={17} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Bulk errors */}
+        {bulkError && (
+          <div className="attendance-error">
+            <AlertCircle size={18} />
+            <span>{bulkError}</span>
+          </div>
+        )}
+
+        {/* Bulk results */}
+        {bulkResult && (
+          <div className="attendance-bulk-result">
+            <div className="attendance-bulk-result-summary">
+              <strong>{bulkResult.message}</strong>
+
+              <p>
+                {bulkResult.recorded} recorded ·{" "}
+                {bulkResult.duplicates} duplicates ·{" "}
+                {bulkResult.errors} errors
+              </p>
+            </div>
+
+            <div className="attendance-bulk-result-list">
+              {bulkResult.results.map((result) => (
+                <div
+                  key={result.member_id}
+                  className="attendance-bulk-result-item"
+                >
+                  <span>{result.member_name}</span>
+
+                  <span
+                    className={`attendance-bulk-status ${result.status}`}
+                  >
+                    {result.status === "recorded"
+                      ? "Recorded"
+                      : result.status === "duplicate"
+                        ? "Already recorded"
+                        : "Failed"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Submit */}
+        <div className="attendance-bulk-actions">
+          <p>
+            Only authorized church staff can perform assisted check-in.
+          </p>
+
+          <button
+            type="button"
+            className="attendance-bulk-submit"
+            onClick={handleBulkCheckIn}
+            disabled={
+              bulkLoading ||
+              selectedMembers.length === 0 ||
+              !selectedService ||
+              services.length === 0
+            }
+          >
+            {bulkLoading ? (
+              <>
+                <RefreshCw
+                  size={17}
+                  className="attendance-spinning"
+                />
+                Processing...
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={17} />
+                Check in {selectedMembers.length} member
+                {selectedMembers.length === 1 ? "" : "s"}
+              </>
+            )}
+          </button>
         </div>
       </div>
 
@@ -563,9 +955,7 @@ export default function AttendancePage() {
                       </td>
 
                       <td>{record.service_name || "—"}</td>
-
                       <td>{formatDate(record.check_in_time)}</td>
-
                       <td>{formatTime(record.check_in_time)}</td>
 
                       <td>
