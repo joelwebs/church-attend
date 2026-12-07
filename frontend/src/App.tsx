@@ -8,6 +8,7 @@ import MembersPage from "./pages/MembersPage";
 import AttendancePage from "./pages/AttendancePage";
 import ServicesPage from "./pages/ServicesPage";
 import CheckInPage from "./pages/CheckInPage";
+import SettingsPage from "./pages/SettingsPage";
 
 import { useAuth } from "./context/useAuth";
 import SplashScreen from "./components/common/SplashScreen";
@@ -36,6 +37,15 @@ export default function App() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/settings"
+        element={
+          <ProtectedRoute>
+            <SettingsPage />
           </ProtectedRoute>
         }
       />
