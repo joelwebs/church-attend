@@ -15,6 +15,7 @@ import {
   BarChart3,
   LogOut,
   MapPinCheck,
+  Settings,
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -48,11 +49,12 @@ const stats = [
 ];
 
 const navigation = [
-  { label: "Dashboard", path: "/dashboard" },
-  { label: "Members", path: "/members" },
-  { label: "Attendance", path: "/attendance" },
-  { label: "Services", path: "/services" },
-  { label: "Check-In", path: "/check-in" },
+  { label: "Dashboard", path: "/dashboard", icon: BarChart3 },
+  { label: "Members", path: "/members", icon: Users },
+  { label: "Attendance", path: "/attendance", icon: ClipboardCheck },
+  { label: "Services", path: "/services", icon: CalendarDays },
+  { label: "Check-In", path: "/check-in", icon: MapPinCheck },
+  { label: "Settings", path: "/settings", icon: Settings },
 ];
 
 export default function DashboardPage() {
@@ -105,19 +107,24 @@ export default function DashboardPage() {
         <p className="nav-label">MAIN MENU</p>
 
         <nav>
-          {navigation.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === "/dashboard"}
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `nav-item ${isActive ? "active" : ""}`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+          {navigation.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === "/dashboard"}
+                onClick={closeMenu}
+                className={({ isActive }) =>
+                  `nav-item ${isActive ? "active" : ""}`
+                }
+              >
+                <Icon size={19} />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
 
         <div className="sidebar-bottom">
@@ -239,6 +246,15 @@ export default function DashboardPage() {
               >
                 <Users size={18} />
                 View Members
+              </Link>
+
+              <Link
+                to="/settings"
+                className="action-button"
+                onClick={closeMenu}
+              >
+                <Settings size={18} />
+                Church Settings
               </Link>
             </div>
           </div>
