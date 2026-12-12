@@ -183,3 +183,10 @@ GOOGLE_SHEETS_CREDENTIALS = BASE_DIR / env(
     "GOOGLE_SHEETS_CREDENTIALS",
     default="secrets/google-service-account.json",
 )
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
