@@ -3,20 +3,21 @@ from pathlib import Path
 import sys
 import environ
 
-# BASE DIRECTORY AND ENVIRONMENT VARIABLES
+# --------------------------------------------------
+# BASE CONFIGURATION
+# --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-env = environ.Env(
-    DEBUG=(bool, False),
-)
-
+env = environ.Env(DEBUG=(bool, False))
 environ.Env.read_env(BASE_DIR / ".env")
-
-# SECURITY
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env.bool("DEBUG", default=False)
+
+# --------------------------------------------------
+# HOSTS
+# --------------------------------------------------
 
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
@@ -27,10 +28,11 @@ ALLOWED_HOSTS = env.list(
     ],
 )
 
+# --------------------------------------------------
 # APPLICATIONS
+# --------------------------------------------------
 
 INSTALLED_APPS = [
-    # Django built-in apps
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -38,12 +40,10 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
 
-    # Third-party apps
     "corsheaders",
     "rest_framework",
     "drf_spectacular",
 
-    # ChurchAttend apps
     "apps.accounts.apps.AccountsConfig",
     "apps.members.apps.MembersConfig",
     "apps.services.apps.ServicesConfig",
@@ -51,7 +51,9 @@ INSTALLED_APPS = [
     "apps.church.apps.ChurchConfig",
 ]
 
+# --------------------------------------------------
 # MIDDLEWARE
+# --------------------------------------------------
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -64,7 +66,12 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
+# --------------------------------------------------
+# URLS AND TEMPLATES
+# --------------------------------------------------
+
 ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
 
 TEMPLATES = [
     {
@@ -81,9 +88,9 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "config.wsgi.application"
-
-# DATABASE - NEON POSTGRESQL
+# --------------------------------------------------
+# DATABASE
+# --------------------------------------------------
 
 DATABASES = {
     "default": env.db("DATABASE_URL"),
@@ -91,17 +98,19 @@ DATABASES = {
 
 DATABASES["default"]["CONN_MAX_AGE"] = 600
 
-# CUSTOM STAFF USER MODEL
+# --------------------------------------------------
+# CUSTOM USER MODEL
+# --------------------------------------------------
 
 AUTH_USER_MODEL = "accounts.StaffUser"
 
-# DJANGO REST FRAMEWORK
+# --------------------------------------------------
+# REST FRAMEWORK
+# --------------------------------------------------
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
-
-# API DOCUMENTATION
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "ChurchAttend API",
@@ -110,43 +119,45 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
-# CORS CONFIGURATION
+# --------------------------------------------------
+# CORS
+# --------------------------------------------------
 
-CORS_ALLOWED_ORIGINS = env.list(
-    "CORS_ALLOWED_ORIGINS",
-    default=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "https://church-attend-frontend.onrender.com",
-    ],
-)
+CORS_ALLOWED_ORIGINS = [
+    "https://church-attend-frontend.onrender.com",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
 
 CORS_ALLOW_CREDENTIALS = True
 
-# CSRF CONFIGURATION
+# --------------------------------------------------
+# CSRF
+# --------------------------------------------------
 
-CSRF_TRUSTED_ORIGINS = env.list(
-    "CSRF_TRUSTED_ORIGINS",
-    default=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:8080",
-        "http://127.0.0.1:8080",
-        "https://church-attend-frontend.onrender.com",
-    ],
-)
+CSRF_TRUSTED_ORIGINS = [
+    "https://church-attend-frontend.onrender.com",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
 
-# PRODUCTION COOKIE AND PROXY SETTINGS
+# --------------------------------------------------
+# SECURE COOKIES AND HTTPS
+# --------------------------------------------------
 
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
-SESSION_COOKIE_SAMESITE = "Lax"
-CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SAMESITE = "None"
+CSRF_COOKIE_SAMESITE = "None"
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# --------------------------------------------------
 # FRONTEND CHECK-IN URL
+# --------------------------------------------------
 
 FRONTEND_CHECKIN_URL = env(
     "FRONTEND_CHECKIN_URL",
@@ -157,7 +168,9 @@ FRONTEND_CHECKIN_URL = env(
     ),
 )
 
+# --------------------------------------------------
 # PASSWORD VALIDATION
+# --------------------------------------------------
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -174,7 +187,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# --------------------------------------------------
 # LANGUAGE AND TIME
+# --------------------------------------------------
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Africa/Accra"
@@ -182,14 +197,18 @@ TIME_ZONE = "Africa/Accra"
 USE_I18N = True
 USE_TZ = True
 
+# --------------------------------------------------
 # STATIC FILES
+# --------------------------------------------------
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# --------------------------------------------------
 # TEST DATABASE
+# --------------------------------------------------
 
 if "test" in sys.argv:
     DATABASES = {
@@ -199,7 +218,9 @@ if "test" in sys.argv:
         }
     }
 
-# GOOGLE SHEETS CONFIGURATION
+# --------------------------------------------------
+# GOOGLE SHEETS
+# --------------------------------------------------
 
 GOOGLE_SPREADSHEET_ID = env("GOOGLE_SPREADSHEET_ID")
 
@@ -208,7 +229,14 @@ GOOGLE_SPREADSHEET_ID_2026 = env(
     default="",
 )
 
-GOOGLE_SHEETS_CREDENTIALS = BASE_DIR / env(
-    "GOOGLE_SHEETS_CREDENTIALS",
-    default="secrets/google-service-account.json",
+GOOGLE_SPREADSHEET_ID_2027 = env(
+    "GOOGLE_SPREADSHEET_ID_2027",
+    default="",
+)
+
+GOOGLE_SHEETS_CREDENTIALS = Path(
+    env(
+        "GOOGLE_SHEETS_CREDENTIALS",
+        default=str(BASE_DIR / "secrets/google-service-account.json"),
+    )
 )
