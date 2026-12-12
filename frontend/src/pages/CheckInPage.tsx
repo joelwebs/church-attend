@@ -453,9 +453,9 @@ export default function CheckInPage() {
                 const payload = {
                     token,
                     member_id: selectedMember.id,
-                    latitude,
-                    longitude,
-                    accuracy_meters: accuracy,
+                    latitude: Number(latitude.toFixed(7)),
+                    longitude: Number(longitude.toFixed(7)),
+                    accuracy_meters: Number(accuracy.toFixed(2)),
                 };
 
                 const response = await apiClient.post<CheckInResponse>(
