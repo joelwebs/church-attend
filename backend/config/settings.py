@@ -57,6 +57,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -120,11 +121,20 @@ SPECTACULAR_SETTINGS = {
 }
 
 # --------------------------------------------------
+# FRONTEND CONFIGURATION
+# --------------------------------------------------
+
+FRONTEND_URL = env(
+    "FRONTEND_URL",
+    default="https://church-attend-frontend.onrender.com",
+)
+
+# --------------------------------------------------
 # CORS
 # --------------------------------------------------
 
 CORS_ALLOWED_ORIGINS = [
-    "https://church-attend-frontend.onrender.com",
+    FRONTEND_URL,
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
@@ -136,7 +146,7 @@ CORS_ALLOW_CREDENTIALS = True
 # --------------------------------------------------
 
 CSRF_TRUSTED_ORIGINS = [
-    "https://church-attend-frontend.onrender.com",
+    FRONTEND_URL,
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:8080",
@@ -150,8 +160,8 @@ CSRF_TRUSTED_ORIGINS = [
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
-SESSION_COOKIE_SAMESITE = "None"
-CSRF_COOKIE_SAMESITE = "None"
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
@@ -164,7 +174,7 @@ FRONTEND_CHECKIN_URL = env(
     default=(
         "http://localhost:5173/check-in"
         if DEBUG
-        else "https://church-attend-frontend.onrender.com/check-in"
+        else f"{FRONTEND_URL}/check-in"
     ),
 )
 
@@ -203,6 +213,12 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
+# --------------------------------------------------
+# DEFAULT PRIMARY KEY
+# --------------------------------------------------
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
