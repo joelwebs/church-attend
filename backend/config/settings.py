@@ -256,3 +256,6 @@ GOOGLE_SHEETS_CREDENTIALS = Path(
         default=str(BASE_DIR / "secrets/google-service-account.json"),
     )
 )
+
+CSRF_COOKIE_HTTPONLY = False
+CSRF_USE_SESSIONS = False
