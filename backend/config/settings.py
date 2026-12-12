@@ -125,7 +125,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
-    default=["localhost", "127.0.0.1"]
+    default=["localhost", "127.0.0.1","church-attend-backend.onrender.com",]
+    
 )
 
 CSRF_TRUSTED_ORIGINS = [
