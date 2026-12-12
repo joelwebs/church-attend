@@ -1,7 +1,8 @@
 
 from django.contrib.auth import authenticate, login, logout
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
 from django.views.decorators.http import require_GET
+from django.views.decorators.cache import never_cache
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
 
@@ -14,22 +15,34 @@ from rest_framework.authentication import SessionAuthentication
 from .serializers import StaffUserSerializer
 
 
+# --------------------------------------------------
+# CSRF TOKEN ENDPOINT
+# --------------------------------------------------
+
+@never_cache
 @ensure_csrf_cookie
 @require_GET
 def csrf_token(request):
-    return JsonResponse({"detail": "CSRF cookie set"})
+    response = JsonResponse({
+        "detail": "CSRF cookie set"
+    })
+
+    response["Cache-Control"] = (
+        "no-store, no-cache, must-revalidate, max-age=0"
+    )
+    response["Pragma"] = "no-cache"
+
+    return response
 
 
+# --------------------------------------------------
+# STAFF LOGIN
+# --------------------------------------------------
+
+@method_decorator(csrf_protect, name="dispatch")
 class StaffLoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-
-    @method_decorator(__import__(
-        "django.views.decorators.csrf",
-        fromlist=["csrf_protect"]
-    ).csrf_protect)
-    def dispatch(self, request, *args, **kwargs):
-        return super().dispatch(request, *args, **kwargs)
 
     def post(self, request):
         username = request.data.get("username", "").strip()
@@ -61,6 +74,10 @@ class StaffLoginView(APIView):
         )
 
 
+# --------------------------------------------------
+# CURRENT STAFF
+# --------------------------------------------------
+
 class CurrentStaffView(APIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
@@ -72,8 +89,14 @@ class CurrentStaffView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        return Response(StaffUserSerializer(request.user).data)
+        return Response(
+            StaffUserSerializer(request.user).data
+        )
 
+
+# --------------------------------------------------
+# STAFF LOGOUT
+# --------------------------------------------------
 
 class StaffLogoutView(APIView):
     authentication_classes = [SessionAuthentication]
@@ -81,4 +104,7 @@ class StaffLogoutView(APIView):
 
     def post(self, request):
         logout(request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+
+        return Response(
+            status=status.HTTP_204_NO_CONTENT
+        )
