@@ -220,10 +220,10 @@
 }
 
 .members-table td {
-    padding: 15px 12px;
+    padding: 08px 10px;
     border-bottom: 1px solid #eee;
     color: #334155;
-    font-size: 14px;
+    font-size: 10px;
 }
 
 .members-table tbody tr:hover {

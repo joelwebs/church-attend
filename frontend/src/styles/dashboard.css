@@ -47,6 +47,14 @@
   gap: 8px;
 }
 
+.sidebar-logo {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
 .nav-item {
   display: block;
   padding: 13px;

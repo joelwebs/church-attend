@@ -1,8 +1,0 @@
-{
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://church-attend-backend.onrender.com/api/:path*"
-    }
-  ]
-}
