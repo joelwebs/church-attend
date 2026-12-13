@@ -122,6 +122,30 @@ function getStatusLabel(status: ChurchService["status"]): string {
   return labels[status];
 }
 
+function isSunday(date: string): boolean {
+  return new Date(`${date}T12:00:00`).getDay() === 0;
+}
+
+function getFiveSundayServices(
+  services: ChurchService[]
+): ChurchService[] {
+  const today = new Date().toLocaleDateString("en-CA");
+
+  const sundayServices = services
+    .filter((service) => isSunday(service.date))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const upcoming = sundayServices.filter(
+    (service) => service.date >= today
+  );
+
+  const past = sundayServices
+    .filter((service) => service.date < today)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  return [...upcoming, ...past].slice(0, 5);
+}
+
 export default function ServicesPage() {
   const [services, setServices] = useState<ChurchService[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,8 +170,21 @@ export default function ServicesPage() {
     setError("");
 
     try {
-      const response = await getServices("", 1);
-      setServices(response.results);
+      const allServices: ChurchService[] = [];
+      let page = 1;
+
+      while (true) {
+        const response = await getServices("", page);
+        allServices.push(...response.results);
+
+        if (response.results.length < 20) {
+          break;
+        }
+
+        page += 1;
+      }
+
+      setServices(allServices);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -155,18 +192,19 @@ export default function ServicesPage() {
     }
   }
 
-  // Load services after the initial render.
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadServices();
     }, 0);
 
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
+    return () => window.clearTimeout(timeoutId);
   }, []);
 
-  const filteredServices = services.filter((service) => {
+  const today = new Date().toLocaleDateString("en-CA");
+
+  const sundayServices = getFiveSundayServices(services);
+
+  const filteredServices = sundayServices.filter((service) => {
     const term = search.trim().toLowerCase();
 
     return (
@@ -174,6 +212,19 @@ export default function ServicesPage() {
       service.venue.toLowerCase().includes(term)
     );
   });
+
+  const upcomingCount = services.filter(
+    (service) =>
+      service.date >= today && service.status === "scheduled"
+  ).length;
+
+  const openCount = services.filter(
+    (service) => service.status === "open"
+  ).length;
+
+  const closedCount = services.filter(
+    (service) => service.status === "closed"
+  ).length;
 
   function openCreateForm() {
     setEditingId(null);
@@ -370,11 +421,7 @@ export default function ServicesPage() {
       return;
     }
 
-    window.open(
-      qrData.check_in_url,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    window.open(qrData.check_in_url, "_blank", "noopener,noreferrer");
   }
 
   async function handleRevokeQR() {
@@ -407,22 +454,10 @@ export default function ServicesPage() {
     setLinkCopied(false);
   }
 
-  const today = new Date().toLocaleDateString("en-CA");
-
-  const upcomingCount = services.filter(
-    (service) =>
-      service.date >= today && service.status === "scheduled"
-  ).length;
-
-  const openCount = services.filter(
-    (service) => service.status === "open"
-  ).length;
-
   return (
     <div className="page-container services-page">
       <BackButton fallback="/dashboard" />
 
-      {/* Page heading */}
       <div className="page-header services-page-header">
         <div>
           <span className="page-eyebrow">CHURCH MANAGEMENT</span>
@@ -439,7 +474,6 @@ export default function ServicesPage() {
         </Button>
       </div>
 
-      {/* Feedback messages */}
       {error && (
         <div className="form-error" role="alert">
           {error}
@@ -452,13 +486,11 @@ export default function ServicesPage() {
         </div>
       )}
 
-      {/* Summary cards */}
       <section className="service-summary">
         <div className="service-summary-card">
           <div className="summary-icon blue">
             <CalendarDays size={21} />
           </div>
-
           <div>
             <span>Total Services</span>
             <h2>{services.length}</h2>
@@ -469,7 +501,6 @@ export default function ServicesPage() {
           <div className="summary-icon green">
             <CalendarCheck size={21} />
           </div>
-
           <div>
             <span>Upcoming Services</span>
             <h2>{upcomingCount}</h2>
@@ -480,159 +511,179 @@ export default function ServicesPage() {
           <div className="summary-icon grey">
             <CheckCircle size={21} />
           </div>
-
           <div>
             <span>Open Services</span>
             <h2>{openCount}</h2>
           </div>
         </div>
+
+        <div className="service-summary-card">
+          <div className="summary-icon grey">
+            <Lock size={21} />
+          </div>
+          <div>
+            <span>Closed Services</span>
+            <h2>{closedCount}</h2>
+          </div>
+        </div>
       </section>
 
-      {/* Create and edit service form */}
       {showForm && (
-        <section className="service-form-card">
-          <div className="service-form-header">
-            <div>
-              <h2>{editingId ? "Edit Service" : "Create New Service"}</h2>
-              <p>Enter the service and attendance details.</p>
-            </div>
-
-            <button
-              type="button"
-              className="close-form-button"
-              onClick={closeForm}
-              aria-label="Close form"
-            >
-              <X size={20} />
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit}>
-            <div className="service-form-grid">
-              <div className="form-group">
-                <label htmlFor="service-name">Service Name *</label>
-                <input
-                  id="service-name"
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  placeholder="e.g. Sunday Worship Service"
-                  required
-                />
+        <div
+          className="service-form-overlay"
+          onClick={closeForm}
+        >
+          <section
+            className="service-form-card service-form-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="service-form-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="service-form-header">
+              <div>
+                <h2 id="service-form-title">
+                  {editingId ? "Edit Service" : "Create New Service"}
+                </h2>
+                <p>Enter the service and attendance details.</p>
               </div>
 
-              <div className="form-group">
-                <label htmlFor="service-date">Service Date *</label>
-                <input
-                  id="service-date"
-                  type="date"
-                  value={formData.date}
-                  onChange={(e) =>
-                    setFormData({ ...formData, date: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="service-start">Start Time *</label>
-                <input
-                  id="service-start"
-                  type="time"
-                  value={formData.start_time}
-                  onChange={(e) =>
-                    setFormData({ ...formData, start_time: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="service-end">End Time *</label>
-                <input
-                  id="service-end"
-                  type="time"
-                  value={formData.end_time}
-                  onChange={(e) =>
-                    setFormData({ ...formData, end_time: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="service-venue">Venue</label>
-                <input
-                  id="service-venue"
-                  value={formData.venue}
-                  onChange={(e) =>
-                    setFormData({ ...formData, venue: e.target.value })
-                  }
-                  placeholder="e.g. Main Auditorium"
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="attendance-start">
-                  Attendance Opens *
-                </label>
-                <input
-                  id="attendance-start"
-                  type="time"
-                  value={formData.attendance_start}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      attendance_start: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="attendance-end">
-                  Attendance Closes *
-                </label>
-                <input
-                  id="attendance-end"
-                  type="time"
-                  value={formData.attendance_end}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      attendance_end: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="form-actions">
-              <Button
+              <button
                 type="button"
-                variant="secondary"
+                className="close-form-button"
                 onClick={closeForm}
+                aria-label="Close form"
               >
-                Cancel
-              </Button>
-
-              <Button type="submit" loading={saving}>
-                {editingId ? "Save Changes" : "Create Service"}
-              </Button>
+                <X size={20} />
+              </button>
             </div>
-          </form>
-        </section>
+
+            <form onSubmit={handleSubmit}>
+              <div className="service-form-grid">
+                <div className="form-group">
+                  <label htmlFor="service-name">Service Name *</label>
+                  <input
+                    id="service-name"
+                    value={formData.name}
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    placeholder="e.g. Sunday Worship Service"
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="service-date">Service Date *</label>
+                  <input
+                    id="service-date"
+                    type="date"
+                    value={formData.date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, date: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="service-start">Start Time *</label>
+                  <input
+                    id="service-start"
+                    type="time"
+                    value={formData.start_time}
+                    onChange={(e) =>
+                      setFormData({ ...formData, start_time: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="service-end">End Time *</label>
+                  <input
+                    id="service-end"
+                    type="time"
+                    value={formData.end_time}
+                    onChange={(e) =>
+                      setFormData({ ...formData, end_time: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="service-venue">Venue</label>
+                  <input
+                    id="service-venue"
+                    value={formData.venue}
+                    onChange={(e) =>
+                      setFormData({ ...formData, venue: e.target.value })
+                    }
+                    placeholder="e.g. Main Auditorium"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="attendance-start">
+                    Attendance Opens *
+                  </label>
+                  <input
+                    id="attendance-start"
+                    type="time"
+                    value={formData.attendance_start}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attendance_start: e.target.value,
+                      })
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="attendance-end">
+                    Attendance Closes *
+                  </label>
+                  <input
+                    id="attendance-end"
+                    type="time"
+                    value={formData.attendance_end}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attendance_end: e.target.value,
+                      })
+                    }
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-actions">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={closeForm}
+                >
+                  Cancel
+                </Button>
+
+                <Button type="submit" loading={saving}>
+                  {editingId ? "Save Changes" : "Create Service"}
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
 
-      {/* Services list */}
       <section className="services-section">
         <div className="services-section-header">
           <div>
-            <h2>All Services</h2>
-            <p>Manage your scheduled church services.</p>
+            <h2>Sunday Services</h2>
+            <p>Showing up to five recent and upcoming Sunday services.</p>
           </div>
 
           <Button
@@ -647,10 +698,8 @@ export default function ServicesPage() {
           </Button>
         </div>
 
-        {/* Search */}
         <div className="service-search">
           <Search size={19} />
-
           <input
             type="search"
             placeholder="Search service or venue..."
@@ -659,7 +708,6 @@ export default function ServicesPage() {
           />
         </div>
 
-        {/* Loading */}
         {loading ? (
           <div className="page-card service-empty">
             <RefreshCw size={30} className="loading-icon" />
@@ -670,17 +718,16 @@ export default function ServicesPage() {
             <div className="empty-service-icon">
               <CalendarDays size={32} />
             </div>
-
-            <h2>No Services Found</h2>
-
+            <h2>No Sunday Services Found</h2>
             <p>
               {search
                 ? "Try searching with another name or venue."
-                : "Create your first church service to get started."}
+                : "Create a Sunday service to get started."}
             </p>
 
             {!search && (
-              <Button className="firstcreate"
+              <Button
+                className="firstcreate"
                 leftIcon={<Plus size={17} />}
                 onClick={openCreateForm}
               >
@@ -735,7 +782,7 @@ export default function ServicesPage() {
                 <div className="service-card-footer">
                   {service.status === "scheduled" && (
                     <>
-                      <Button id="open-service"
+                      <Button
                         size="small"
                         onClick={() =>
                           handleServiceAction(service.id, "open")
@@ -743,11 +790,10 @@ export default function ServicesPage() {
                         loading={actionLoading === service.id}
                       >
                         <CheckCircle size={15} />
-                         Open Service
+                        Open Service
                       </Button>
 
                       <Button
-                        id="open-service"
                         size="small"
                         variant="outline"
                         leftIcon={<Pencil size={15} />}
@@ -757,7 +803,6 @@ export default function ServicesPage() {
                       </Button>
 
                       <Button
-                        id="open-service"
                         size="small"
                         variant="danger"
                         leftIcon={<Ban size={15} />}
@@ -814,7 +859,6 @@ export default function ServicesPage() {
         )}
       </section>
 
-      {/* QR code modal */}
       {qrData && (
         <div
           className="qr-modal-overlay"
@@ -842,7 +886,6 @@ export default function ServicesPage() {
               </div>
 
               <h2 id="qr-modal-title">Attendance QR Code</h2>
-
               <p className="qr-service-name">{qrServiceName}</p>
 
               <div className="qr-image-container">
@@ -864,16 +907,13 @@ export default function ServicesPage() {
                 {new Date(qrData.expires_at).toLocaleString("en-GH")}
               </p>
 
-              {/* Alternative Check-In URL */}
               <div className="qr-link-section">
                 <div className="qr-link-heading">
                   <ExternalLink size={17} />
                   <span>Alternative Check-In Link</span>
                 </div>
 
-                <p>
-                  Open this link directly or share it with members.
-                </p>
+                <p>Open this link directly or share it with members.</p>
 
                 <div className="qr-link-display">
                   <span>{qrData.check_in_url}</span>
@@ -920,13 +960,11 @@ export default function ServicesPage() {
                 </button>
 
                 <Button
-                  id="revoke-qr"
                   variant="danger"
                   onClick={handleRevokeQR}
                   loading={actionLoading === qrData.service_id}
                 >
                   <Ban size={16} />
-                  
                   Revoke QR Code
                 </Button>
               </div>

@@ -473,6 +473,68 @@
     white-space: nowrap;
 }
 
+
+/* Create/Edit service popup */
+
+.service-form-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+
+.service-form-modal {
+  width: 100%;
+  max-width: 760px;
+  max-height: 90vh;
+  overflow-y: auto;
+  margin: auto;
+  position: relative;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.service-form-modal .service-form-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+.service-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .service-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .service-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .service-form-overlay {
+    padding: 10px;
+  }
+
+  .service-form-modal {
+    max-height: 95vh;
+  }
+}
+
+
 #open-service{
     background-color: #1e3a8a;
     border-radius: 4px;
