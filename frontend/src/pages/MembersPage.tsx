@@ -20,6 +20,7 @@ import {
     Pencil,
     Archive,
     RotateCcw,
+    MoreVertical,
 } from "lucide-react";
 
 import {
@@ -63,28 +64,50 @@ const initialFormData: MemberFormData = {
     is_active: true,
 };
 
+function generateMembershipNumber(): string {
+    const characters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const randomPart = Array.from({ length: 6 }, () =>
+        characters[Math.floor(Math.random() * characters.length)]
+    ).join("");
+    return `CA-${randomPart}`;
+}
+
+function isValidMembershipNumber(value: string): boolean {
+    return /^CA-[A-Z0-9]{6}$/.test(value);
+}
+
 function getErrorMessage(error: unknown): string {
     const err = error as {
         response?: {
-            data?: Record<string, unknown>;
+            data?: unknown;
         };
+        message?: string;
     };
 
     const data = err.response?.data;
 
-    if (data && typeof data === "object") {
-        return Object.entries(data)
-            .map(([field, value]) => {
-                const message = Array.isArray(value)
-                    ? value.join(" ")
-                    : String(value);
+    function formatValue(value: unknown): string {
+        if (Array.isArray(value)) {
+            return value.map(formatValue).filter(Boolean).join(" ");
+        }
 
-                return `${field.replaceAll("_", " ")}: ${message}`;
-            })
-            .join(" ");
+        if (value && typeof value === "object") {
+            return Object.entries(value as Record<string, unknown>)
+                .map(([key, nestedValue]) =>
+                    `${key.replaceAll("_", " ")}: ${formatValue(nestedValue)}`
+                )
+                .join(" ");
+        }
+
+        return value == null ? "" : String(value);
     }
 
-    return "Something went wrong. Please try again.";
+    if (data && typeof data === "object") {
+        const message = formatValue(data);
+        if (message) return message;
+    }
+
+    return err.message || "Something went wrong. Please try again.";
 }
 
 export default function MembersPage() {
@@ -110,6 +133,7 @@ export default function MembersPage() {
         useState<MemberFormData>(initialFormData);
     const [registering, setRegistering] = useState(false);
     const [formError, setFormError] = useState("");
+    const [openActionMenu, setOpenActionMenu] = useState<string | null>(null);
 
     const loadMembers = useCallback(
         async (
@@ -169,9 +193,17 @@ export default function MembersPage() {
         setFormData({
             ...initialFormData,
             date_joined: getTodayDate(),
+            membership_number: generateMembershipNumber(),
         });
         setFormError("");
         setShowModal(true);
+    }
+
+    function regenerateMembershipNumber() {
+        setFormData((previous) => ({
+            ...previous,
+            membership_number: generateMembershipNumber(),
+        }));
     }
 
     function openEditModal(member: Member) {
@@ -201,11 +233,18 @@ export default function MembersPage() {
 
     function handleFormChange(event: ChangeEvent<HTMLInputElement>) {
         const { name, value } = event.target;
+        const updatedValue = name === "membership_number"
+            ? value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 9)
+            : value;
 
         setFormData((previous) => ({
             ...previous,
-            [name]: value,
+            [name]: updatedValue,
         }));
+
+        if (name === "membership_number") {
+            setFormError("");
+        }
     }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -218,6 +257,14 @@ export default function MembersPage() {
 
         if (!firstName || !lastName) {
             setFormError("First name and last name are required.");
+            return;
+        }
+
+        const membershipNumber = formData.membership_number?.trim() || "";
+        if (membershipNumber && !isValidMembershipNumber(membershipNumber)) {
+            setFormError(
+                "Invalid membership number. Use the format CA-XXXXXX (6 uppercase letters or numbers)."
+            );
             return;
         }
 
@@ -244,6 +291,7 @@ export default function MembersPage() {
 
             setShowModal(false);
             setEditingMember(null);
+            setOpenActionMenu(null);
             setSearch("");
             setActiveSearch("");
             setPage(1);
@@ -267,6 +315,7 @@ export default function MembersPage() {
 
         setActionLoading(member.id);
         setError("");
+        setOpenActionMenu(null);
 
         try {
             if (member.is_active) {
@@ -292,6 +341,7 @@ export default function MembersPage() {
 
         setActionLoading(member.id);
         setError("");
+        setOpenActionMenu(null);
 
         try {
             await deleteMember(member.id);
@@ -312,6 +362,7 @@ export default function MembersPage() {
 
         setActionLoading(member.id);
         setError("");
+        setOpenActionMenu(null);
 
         try {
             await restoreMember(member.id);
@@ -526,7 +577,7 @@ export default function MembersPage() {
                                 <tbody>
                                     {members.map((member) => (
                                         <tr key={member.id}>
-                                            <td>
+                                            <td data-label="Member">
                                                 <div className="member-name">
                                                     <div className="member-avatar">
                                                         {member.first_name.charAt(0).toUpperCase()}
@@ -540,11 +591,11 @@ export default function MembersPage() {
                                             </td>
 
 
-                                            <td>{member.phone_number || "—"}</td>
-                                            <td>{member.date_joined || "—"}</td>
+                                            <td id="phone-number" data-label="Phone Number">{member.phone_number || "-"}</td>
+                                            <td data-label="Date Joined">{member.date_joined || "-"}</td>
 
                                             {!showArchived && (
-                                                <td>
+                                                <td data-label="Status">
                                                     <span
                                                         className={`member-status ${member.is_active
                                                             ? "status-active"
@@ -557,60 +608,82 @@ export default function MembersPage() {
                                             )}
 
                                             {showArchived && (
-                                                <td>
+                                                <td data-label="Archived On">
                                                     {member.deleted_at
                                                         ? new Date(member.deleted_at).toLocaleDateString()
-                                                        : "—"}
+                                                        : "-"}
                                                 </td>
                                             )}
 
-                                            <td>
-                                                <div className="member-row-actions">
-                                                    {showArchived ? (
-                                                        <button
-                                                            type="button"
-                                                            className="member-action-button restore"
-                                                            disabled={actionLoading === member.id}
-                                                            onClick={() => handleRestore(member)}
-                                                        >
-                                                            <RotateCcw size={15} />
-                                                            {actionLoading === member.id
-                                                                ? "Please wait..."
-                                                                : "Restore"}
-                                                        </button>
-                                                    ) : (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                className="member-action-button edit"
-                                                                onClick={() => openEditModal(member)}
-                                                            >
-                                                                <Pencil size={15} />
-                                                                Edit
-                                                            </button>
+                                            <td data-label="Actions">
+                                                <div className="member-action-menu">
+                                                    <button
+                                                        type="button"
+                                                        className="member-menu-trigger"
+                                                        aria-label={`Actions for ${member.full_name}`}
+                                                        aria-haspopup="menu"
+                                                        aria-expanded={openActionMenu === member.id}
+                                                        disabled={actionLoading === member.id}
+                                                        onClick={() =>
+                                                            setOpenActionMenu((current) =>
+                                                                current === member.id ? null : member.id
+                                                            )
+                                                        }
+                                                    >
+                                                        {actionLoading === member.id ? (
+                                                            <RefreshCw size={18} className="members-spinner" />
+                                                        ) : (
+                                                            <MoreVertical size={20} />
+                                                        )}
+                                                    </button>
 
-                                                            <button
-                                                                type="button"
-                                                                className={`member-action-button ${member.is_active
-                                                                    ? "deactivate"
-                                                                    : "activate"
-                                                                    }`}
-                                                                disabled={actionLoading === member.id}
-                                                                onClick={() => handleStatusChange(member)}
-                                                            >
-                                                                {member.is_active ? "Deactivate" : "Activate"}
-                                                            </button>
-
-                                                            <button
-                                                                type="button"
-                                                                className="member-action-button archive"
-                                                                disabled={actionLoading === member.id}
-                                                                onClick={() => handleArchive(member)}
-                                                            >
-                                                                <Archive size={15} />
-                                                                Archive
-                                                            </button>
-                                                        </>
+                                                    {openActionMenu === member.id && (
+                                                        <div className="member-menu-dropdown" role="menu">
+                                                            {showArchived ? (
+                                                                <button
+                                                                    type="button"
+                                                                    role="menuitem"
+                                                                    disabled={actionLoading === member.id}
+                                                                    onClick={() => void handleRestore(member)}
+                                                                >
+                                                                    <RotateCcw size={16} />
+                                                                    Restore
+                                                                </button>
+                                                            ) : (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        role="menuitem"
+                                                                        onClick={() => {
+                                                                            setOpenActionMenu(null);
+                                                                            openEditModal(member);
+                                                                        }}
+                                                                    >
+                                                                        <Pencil size={16} />
+                                                                        Edit
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        role="menuitem"
+                                                                        disabled={actionLoading === member.id}
+                                                                        onClick={() => void handleStatusChange(member)}
+                                                                    >
+                                                                        {member.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
+                                                                        {member.is_active ? "Deactivate" : "Activate"}
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        role="menuitem"
+                                                                        className="danger"
+                                                                        disabled={actionLoading === member.id}
+                                                                        onClick={() => void handleArchive(member)}
+                                                                    >
+                                                                        <Archive size={16} />
+                                                                        Archive
+                                                                    </button>
+                                                                </>
+                                                            )}
+                                                        </div>
                                                     )}
                                                 </div>
                                             </td>
@@ -742,18 +815,34 @@ export default function MembersPage() {
                                         placeholder="Optional"
                                     />
                                 </div>
-
                                 <div className="form-group">
-                                    <label htmlFor="membership_number">
-                                        Membership Number
-                                    </label>
-                                    <input
-                                        id="membership_number"
-                                        name="membership_number"
-                                        value={formData.membership_number || ""}
-                                        onChange={handleFormChange}
-                                        placeholder="Optional"
-                                    />
+                                    <label htmlFor="membership_number">Membership Number</label>
+                                    <div className="membership-number-input">
+                                        <input
+                                            id="membership_number"
+                                            name="membership_number"
+                                            value={formData.membership_number || ""}
+                                            onChange={handleFormChange}
+                                            placeholder="CA-XXXXXX"
+                                            maxLength={9}
+                                        />
+                                        {!editingMember && (
+                                            <button
+                                                type="button"
+                                                className="generate-member-key"
+                                                onClick={regenerateMembershipNumber}
+                                                title="Generate another membership number"
+                                            >
+                                                <RefreshCw size={16} />
+                                                Generate
+                                            </button>
+                                        )}
+                                    </div>
+                                    {!editingMember && (
+                                        <small className="membership-number-hint">
+                                            Generated automatically. You can edit or regenerate it.
+                                        </small>
+                                    )}
                                 </div>
 
                                 <div className="form-group">
