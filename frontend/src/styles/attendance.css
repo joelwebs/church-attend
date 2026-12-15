@@ -1,4 +1,3 @@
-
 .attendance-page {
   width: 100%;
   min-height: 100vh;
@@ -916,3 +915,196 @@
   }
 }
 
+
+/* Simplified attendance page layout */
+.attendance-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px;
+  background: #f8fafc;
+}
+
+.attendance-page-header { margin-bottom: 18px; }
+.attendance-summary-grid { gap: 12px; margin-bottom: 18px; }
+.attendance-summary-card {
+  padding: 16px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.attendance-summary-card h2 { margin-top: 12px; font-size: 25px; }
+.attendance-summary-icon { width: 34px; height: 34px; }
+
+.attendance-collapsible {
+  margin-bottom: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.attendance-collapsible > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 52px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.attendance-collapsible > summary::-webkit-details-marker { display: none; }
+.attendance-collapsible > summary::after {
+  content: "+";
+  margin-left: auto;
+  color: #64748b;
+  font-size: 20px;
+  line-height: 1;
+}
+.attendance-collapsible[open] > summary::after { content: "−"; }
+.attendance-collapsible > summary span {
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 650;
+}
+.attendance-collapsible > summary small {
+  color: #94a3b8;
+  font-size: 12px;
+}
+.attendance-collapsible > .attendance-filter-card,
+.attendance-collapsible > .attendance-bulk-card,
+.attendance-collapsible > .attendance-filter-card {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #f1f5f9;
+  border-radius: 0;
+  box-shadow: none;
+}
+.attendance-bulk-toggle > .attendance-bulk-card { padding: 18px; }
+.attendance-filter-toggle .attendance-filter-card { padding: 16px; }
+.attendance-filter-heading { margin-bottom: 14px; }
+.attendance-filter-grid { gap: 12px; }
+.attendance-table-card {
+  margin-top: 18px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.attendance-table-heading { margin-bottom: 12px; }
+
+@media (max-width: 700px) {
+  .attendance-page { padding: 14px; }
+  .attendance-page-header { gap: 10px; }
+  .attendance-summary-grid { gap: 9px; }
+  .attendance-summary-card { padding: 12px; }
+  .attendance-collapsible > summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    position: relative;
+  }
+  .attendance-collapsible > summary::after {
+    position: absolute;
+    right: 13px;
+    top: 12px;
+  }
+  .attendance-bulk-toggle > .attendance-bulk-card,
+  .attendance-filter-toggle .attendance-filter-card { padding: 12px; }
+}
+/* ================================
+   ATTENDANCE PAGINATION
+================================ */
+
+.attendance-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.pagination-info {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pagination-controls button:hover:not(:disabled) {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.pagination-controls button.active,
+.pagination-controls button[aria-current="page"] {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.pagination-controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #f8fafc;
+}
+
+.pagination-controls select {
+  height: 36px;
+  padding: 0 30px 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+
+.pagination-controls select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+@media (max-width: 600px) {
+  .attendance-pagination {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .pagination-info {
+    text-align: center;
+  }
+
+  .pagination-controls {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .pagination-controls button {
+    min-width: 34px;
+    height: 34px;
+  }
+}
