@@ -556,6 +556,12 @@
     background: #eaf1ff;
 }
 
+#fullname{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
 .membership-number-hint {
     display: block;
     margin-top: 6px;
@@ -917,7 +923,7 @@
     .member-name {
         flex: 1;
         min-width: 0;
-        gap: 10px;
+        gap: 4px;
     }
 
     .member-name > div:last-child {

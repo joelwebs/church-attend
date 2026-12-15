@@ -584,7 +584,7 @@ export default function MembersPage() {
                                                     </div>
 
                                                     <div>
-                                                        <strong>{member.full_name}</strong>
+                                                        <strong id="fullname">{member.full_name}</strong>
                                                         <span>{member.email || "No email"}</span>
                                                     </div>
                                                 </div>
