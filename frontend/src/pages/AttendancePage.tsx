@@ -18,7 +18,6 @@ import {
   ClipboardList,
   Clock3,
   Download,
-  Filter,
   Radio,
   RefreshCw,
   ScanLine,
@@ -242,142 +241,6 @@ function useDebounce<T>(value: T, delay = 350): T {
 
   return debounced;
 }
-
-// ======================================================================
-// STYLES (additions to attendance.css)
-// ======================================================================
-
-const EXTRA_CSS = `
-/* Additions for the upgraded Attendance page. Import after attendance.css.
-   Colours use neutral fallbacks; swap for your own CSS variables. */
-
-.attendance-header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.attendance-refresh-button.live { border-color: #16a34a; color: #15803d; }
-.attendance-refresh-button.live svg { animation: attendance-pulse 1.6s ease-in-out infinite; }
-@keyframes attendance-pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) {
-  .attendance-refresh-button.live svg { animation: none; }
-}
-
-.attendance-live-strip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
-.attendance-live-item {
-  display: flex; align-items: baseline; gap: 8px; padding: 10px 14px;
-  border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px;
-  cursor: pointer; font: inherit; color: inherit;
-}
-.attendance-live-item strong { font-size: 1.4rem; line-height: 1; }
-.attendance-live-item span { font-size: .85rem; color: #166534; }
-
-.attendance-notice {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  margin: 12px 0; padding: 10px 14px; border-radius: 10px;
-  background: #f0fdf4; color: #166534; font-size: .9rem;
-}
-.attendance-notice.warn { background: #fffbeb; color: #92400e; }
-.attendance-notice > span { flex: 1; min-width: 160px; }
-
-.attendance-quick-label { margin-top: 14px; display: block; }
-.attendance-reason { color: #b91c1c; margin-left: 6px; }
-
-.attendance-chip-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
-.attendance-chip {
-  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
-  border: 1px solid #d4d4d8; border-radius: 999px; background: transparent;
-  font: inherit; font-size: .88rem; cursor: pointer; color: inherit;
-}
-.attendance-chip span { font-variant-numeric: tabular-nums; opacity: .7; }
-.attendance-chip.active { background: #1e293b; border-color: #1e293b; color: #fff; }
-.attendance-chip.failed:not(.active) span { color: #b91c1c; opacity: 1; }
-.attendance-chip.pending:not(.active) span { color: #b45309; opacity: 1; }
-
-.attendance-sort-button {
-  display: inline-flex; align-items: center; gap: 4px; background: none;
-  border: 0; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer;
-}
-
-.attendance-row-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.attendance-row-actions button {
-  display: grid; place-items: center; width: 30px; height: 30px;
-  border: 1px solid #d4d4d8; border-radius: 8px; background: transparent;
-  color: inherit; cursor: pointer;
-}
-.attendance-row-actions button.danger:hover { color: #b91c1c; border-color: #fca5a5; }
-.attendance-row-actions button:disabled { opacity: .5; cursor: not-allowed; }
-
-.attendance-page-size select { padding: 6px 8px; }
-
-.attendance-visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
-
-
-/* Clean assisted check-in layout */
-.attendance-bulk-card {
-  margin-top: 14px;
-  padding: 20px;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, .045);
-}
-.attendance-bulk-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 18px;
-}
-.attendance-bulk-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.attendance-bulk-icon {
-  display: grid; place-items: center; flex: 0 0 42px; height: 42px;
-  border-radius: 12px; background: #eff6ff; color: #1d4ed8;
-}
-.attendance-bulk-title h2 { margin: 0; font-size: 1.05rem; }
-.attendance-bulk-title p { margin: 4px 0 0; color: #64748b; font-size: .88rem; }
-.attendance-selected-count {
-  flex: 0 0 auto; padding: 6px 10px; border-radius: 999px;
-  background: #eff6ff; color: #1d4ed8; font-size: .82rem; font-weight: 650;
-}
-.attendance-bulk-form { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .85fr); gap: 18px; align-items: start; }
-.attendance-bulk-search, .attendance-bulk-service {
-  min-width: 0; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc;
-}
-.attendance-bulk-search > label, .attendance-bulk-service > label { display: block; margin-bottom: 8px; font-size: .88rem; font-weight: 650; color: #334155; }
-.attendance-bulk-service select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
-.attendance-member-results { display: grid; gap: 6px; max-height: 240px; overflow-y: auto; margin-top: 10px; }
-.attendance-member-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; color: #0f172a; text-align: left; cursor: pointer; }
-.attendance-member-result:hover:not(:disabled) { border-color: #93c5fd; background: #eff6ff; }
-.attendance-member-result:disabled { cursor: default; opacity: .7; }
-.attendance-member-result-info { display: grid; gap: 3px; min-width: 0; }
-.attendance-member-result-info small { color: #64748b; }
-.attendance-selected-members { margin-top: 16px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 12px; }
-.attendance-selected-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.attendance-selected-heading h3 { margin: 0; font-size: .95rem; }
-.attendance-selected-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
-.attendance-selected-member { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
-.attendance-selected-member > div { display: grid; gap: 3px; min-width: 0; }
-.attendance-selected-member small { color: #64748b; }
-.attendance-selected-member button { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border: 0; border-radius: 7px; background: #fee2e2; color: #b91c1c; cursor: pointer; }
-.attendance-bulk-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; }
-.attendance-bulk-actions p { margin: 0; color: #64748b; font-size: .82rem; }
-.attendance-bulk-submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 16px; border: 0; border-radius: 9px; background: #1d4ed8; color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
-.attendance-bulk-submit:disabled { opacity: .5; cursor: not-allowed; }
-@media (max-width: 700px) {
-  .attendance-bulk-card { padding: 14px; }
-  .attendance-bulk-form { grid-template-columns: 1fr; }
-  .attendance-bulk-heading, .attendance-bulk-actions { align-items: stretch; flex-direction: column; }
-  .attendance-selected-count { align-self: flex-start; }
-  .attendance-bulk-submit { width: 100%; }
-}
-
-`;
-
-// ======================================================================
-// BULK ASSISTED CHECK-IN
-// ======================================================================
-
-
 
 const QUEUE_KEY = "attendance.offlineQueue";
 const RECENT_KEY = "attendance.recentMembers";
@@ -1037,11 +900,6 @@ function BulkCheckInCard({
 // PAGE
 // ======================================================================
 
-
-
-
-
-
 interface AttendanceSummary {
   total: number;
   thisMonth: number;
@@ -1051,6 +909,7 @@ interface AttendanceSummary {
 
 type SortKey = "check_in_time" | "member_name" | "service_name";
 type SyncCounts = { synced: number; pending: number; failed: number };
+type DateMode = "today" | "month" | "all" | "custom";
 
 const EMPTY_SUMMARY: AttendanceSummary = {
   total: 0,
@@ -1061,6 +920,13 @@ const EMPTY_SUMMARY: AttendanceSummary = {
 const EMPTY_SYNC: SyncCounts = { synced: 0, pending: 0, failed: 0 };
 const PAGE_SIZES = [10, 25, 50, 100];
 const LIVE_INTERVAL_MS = 20_000;
+
+const DATE_PILLS: readonly (readonly [DateMode, string])[] = [
+  ["today", "Today"],
+  ["month", "This month"],
+  ["all", "All time"],
+  ["custom", "Custom"],
+];
 
 // Optional: pass `canAssist` from your auth context, e.g.
 // <AttendancePage canAssist={user.role === "admin" || user.role === "usher"} />
@@ -1115,6 +981,9 @@ export default function AttendancePage({ canAssist = true }: Props) {
   );
   const [dateFrom, setDateFrom] = useState(initial.get("from") ?? "");
   const [dateTo, setDateTo] = useState(initial.get("to") ?? "");
+  const [customDates, setCustomDates] = useState(
+    () => Boolean(initial.get("from") || initial.get("to")),
+  );
   const [serviceFilter, setServiceFilter] = useState(
     initial.get("service") ?? "",
   );
@@ -1160,6 +1029,42 @@ export default function AttendancePage({ canAssist = true }: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [liveOn, setLiveOn] = useState(false);
   const silentRef = useRef(false);
+
+  // ---- Date quick-pick (Today / This month / All time / Custom) ----
+  const todayStr = getToday();
+  const currentMonth = getCurrentMonth();
+
+  const dateMode: DateMode = customDates
+    ? "custom"
+    : dateFrom === todayStr && dateTo === todayStr
+      ? "today"
+      : !dateFrom && !dateTo && month === currentMonth
+        ? "month"
+        : !dateFrom && !dateTo && !month
+          ? "all"
+          : "custom";
+
+  const pickDate = (mode: DateMode) => {
+    setCustomDates(mode === "custom");
+
+    if (mode === "today") {
+      setMonth("");
+      setDateFrom(todayStr);
+      setDateTo(todayStr);
+    } else if (mode === "month") {
+      setMonth(currentMonth);
+      setDateFrom("");
+      setDateTo("");
+    } else if (mode === "all") {
+      setMonth("");
+      setDateFrom("");
+      setDateTo("");
+    } else {
+      setMonth("");
+    }
+
+    setPage(1);
+  };
 
   // ---- Query params shared by list, chips and export ----
   const baseParams = useMemo<AttendanceQuery>(
@@ -1302,12 +1207,12 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
     (async () => {
       try {
-        const today = getToday();
+        const day = getToday();
         const [totalCount, monthCount, todayCount, pendingCount] =
           await Promise.all([
             countAttendance(),
             countAttendance({ month: getCurrentMonth() }),
-            countAttendance({ date_from: today, date_to: today }),
+            countAttendance({ date_from: day, date_to: day }),
             countAttendance({ sync_status: "pending" }),
           ]);
 
@@ -1403,11 +1308,13 @@ export default function AttendancePage({ canAssist = true }: Props) {
     setPage(1);
   };
 
+  // Reset goes back to the default view ("This month"), not to every record.
   const clearFilters = () => {
     setSearch("");
-    setMonth("");
+    setMonth(getCurrentMonth());
     setDateFrom("");
     setDateTo("");
+    setCustomDates(false);
     setServiceFilter("");
     setMethodFilter("");
     setSyncFilter("");
@@ -1469,12 +1376,12 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
   const hasFilters = Boolean(
     search ||
-      month ||
       dateFrom ||
       dateTo ||
       serviceFilter ||
       methodFilter ||
-      syncFilter,
+      syncFilter ||
+      month !== currentMonth,
   );
 
   const summaryValue = (value: number) =>
@@ -1500,22 +1407,19 @@ export default function AttendancePage({ canAssist = true }: Props) {
     return copy;
   }, [records, sortKey, sortDir]);
 
-
-
   const syncChips: { value: string; label: string; count: number }[] = [
     {
       value: "",
       label: "All",
       count: syncCounts.synced + syncCounts.pending + syncCounts.failed,
     },
-    { value: "synced", label: "Synced (retained)", count: syncCounts.synced },
+    { value: "synced", label: "Synced", count: syncCounts.synced },
     { value: "pending", label: "Pending", count: syncCounts.pending },
     { value: "failed", label: "Failed", count: syncCounts.failed },
   ];
 
   return (
     <div className="attendance-page">
-      <style>{EXTRA_CSS}</style>
       <BackButton />
 
       <div className="attendance-page-header">
@@ -1636,19 +1540,87 @@ export default function AttendancePage({ canAssist = true }: Props) {
         </details>
       )}
 
+      {/* Filters — always visible */}
+      <div className="att-f">
+        <div className="att-f-row">
+          <div className="attendance-input-wrapper att-f-search">
+            <Search size={17} />
+            <input
+              type="search"
+              aria-label="Search attendance"
+              placeholder="Search member name or number"
+              value={search}
+              onChange={(e) => change(setSearch, e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="att-f-x"
+                aria-label="Clear search"
+                onClick={() => change(setSearch, "")}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
 
+          <select
+            className="att-f-select"
+            aria-label="Service"
+            value={serviceFilter}
+            onChange={(e) => change(setServiceFilter, e.target.value)}
+          >
+            <option value="">All services</option>
+            {allServices.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} — {formatDate(s.date)}
+                {s.status === "open" ? " (open)" : ""}
+              </option>
+            ))}
+          </select>
 
-      {/* Filters */}
-      <details className="attendance-collapsible attendance-filter-toggle" open={hasFilters}>
-        <summary>
-          <span>Search and filters</span>
-          <small>{hasFilters ? "Filters are active" : "Find specific attendance records"}</small>
-        </summary>
-        <div className="attendance-filter-card">
-        <div className="attendance-filter-heading">
-          <div>
-            <Filter size={18} />
-            <h2>Filter attendance</h2>
+          <select
+            className="att-f-select"
+            aria-label="Check-in method"
+            value={methodFilter}
+            onChange={(e) => change(setMethodFilter, e.target.value)}
+          >
+            <option value="">All methods</option>
+            <option value="self">Self check-in</option>
+            <option value="assisted">Usher assisted</option>
+          </select>
+        </div>
+
+        <div className="att-f-row att-f-pills">
+          <div className="att-f-group" role="group" aria-label="Date">
+            {DATE_PILLS.map(([key, label]) => (
+              <button
+                type="button"
+                key={key}
+                className={`att-f-pill ${dateMode === key ? "active" : ""}`}
+                aria-pressed={dateMode === key}
+                onClick={() => pickDate(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="att-f-group" role="group" aria-label="Sync status">
+            {syncChips.map((chip) => (
+              <button
+                type="button"
+                key={chip.value || "all"}
+                className={`att-f-pill ${
+                  syncFilter === chip.value ? "active" : ""
+                }`}
+                aria-pressed={syncFilter === chip.value}
+                onClick={() => change(setSyncFilter, chip.value)}
+              >
+                {chip.label}
+                <span>{formatNumber(chip.count)}</span>
+              </button>
+            ))}
           </div>
 
           {hasFilters && (
@@ -1662,112 +1634,29 @@ export default function AttendancePage({ canAssist = true }: Props) {
           )}
         </div>
 
-        <div className="attendance-filter-grid">
-          <div className="attendance-search-field">
-            <label htmlFor="attendance-search">Search</label>
-            <div className="attendance-input-wrapper">
-              <Search size={17} />
+        {dateMode === "custom" && (
+          <div className="att-f-row att-f-dates">
+            <label>
+              From
               <input
-                id="attendance-search"
-                type="text"
-                placeholder="Member name or membership number"
-                value={search}
-                onChange={(e) => change(setSearch, e.target.value)}
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => changeDate(setDateFrom, e.target.value)}
               />
-            </div>
+            </label>
+            <label>
+              To
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => changeDate(setDateTo, e.target.value)}
+              />
+            </label>
           </div>
-
-          <div className="attendance-filter-field">
-            <label htmlFor="attendance-month">Month</label>
-            <input
-              id="attendance-month"
-              type="month"
-              value={month}
-              onChange={(e) => {
-                change(setMonth, e.target.value);
-                if (e.target.value) {
-                  setDateFrom("");
-                  setDateTo("");
-                }
-              }}
-            />
-          </div>
-
-          <div className="attendance-filter-field">
-            <label htmlFor="attendance-from">From</label>
-            <input
-              id="attendance-from"
-              type="date"
-              value={dateFrom}
-              max={dateTo || undefined}
-              onChange={(e) => changeDate(setDateFrom, e.target.value)}
-            />
-          </div>
-
-          <div className="attendance-filter-field">
-            <label htmlFor="attendance-to">To</label>
-            <input
-              id="attendance-to"
-              type="date"
-              value={dateTo}
-              min={dateFrom || undefined}
-              onChange={(e) => changeDate(setDateTo, e.target.value)}
-            />
-          </div>
-
-          <div className="attendance-filter-field">
-            <label htmlFor="attendance-service">Service</label>
-            <select
-              id="attendance-service"
-              value={serviceFilter}
-              onChange={(e) => change(setServiceFilter, e.target.value)}
-            >
-              <option value="">All services</option>
-              {allServices.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} — {formatDate(s.date)}
-                  {s.status === "open" ? " (open)" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="attendance-filter-field">
-            <label htmlFor="attendance-method">Check-in method</label>
-            <select
-              id="attendance-method"
-              value={methodFilter}
-              onChange={(e) => change(setMethodFilter, e.target.value)}
-            >
-              <option value="">All methods</option>
-              <option value="self">Self check-in</option>
-              <option value="assisted">Usher assisted</option>
-            </select>
-          </div>
-        </div>
-
-        <div
-          className="attendance-chip-row"
-          role="group"
-          aria-label="Filter by Google Sheets sync status"
-        >
-          {syncChips.map((chip) => (
-            <button
-              type="button"
-              key={chip.value || "all"}
-              className={`attendance-chip ${
-                syncFilter === chip.value ? "active" : ""
-              } ${chip.value}`}
-              aria-pressed={syncFilter === chip.value}
-              onClick={() => change(setSyncFilter, chip.value)}
-            >
-              {chip.label}
-              <span>{formatNumber(chip.count)}</span>
-            </button>
-          ))}
-        </div>
-        </div>
-      </details>
+        )}
+      </div>
 
       {/* Table */}
       <div className="attendance-table-card">
@@ -1895,7 +1784,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
                               : "Failed"}
                         </span>
                       </td>
-
                     </tr>
                   );
                 })
