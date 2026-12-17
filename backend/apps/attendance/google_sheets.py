@@ -1,9 +1,20 @@
+
 import calendar
-from datetime import date
+import logging
+from datetime import date, timedelta
 
 import gspread
 from django.conf import settings
 from django.utils import timezone
+
+from .models import Attendance
+
+
+logger = logging.getLogger(__name__)
+
+
+# Attendance must remain in Neon for at least 24 hours.
+ATTENDANCE_SYNC_DELAY_HOURS = 24
 
 
 MONTH_TABS = [
@@ -160,7 +171,6 @@ def update_analytics(spreadsheet, year):
             except ValueError:
                 continue
 
-            # Do not count future Sundays.
             if sunday_date > today:
                 continue
 
@@ -413,7 +423,7 @@ def sync_attendance_record(attendance):
         ""
     ] * (sunday_count - len(existing_sunday_values))
 
-    # Mark the Sunday. Repeated syncs do not create duplicates.
+    # Repeated syncs do not create duplicate Sunday marks.
     existing_sunday_values[date_column - 4] = ATTENDANCE_MARK
 
     total = sum(
@@ -440,7 +450,6 @@ def sync_attendance_record(attendance):
         values=[row_values],
     )
 
-    # Refresh analytics only after the monthly update succeeds.
     update_analytics(spreadsheet, year)
 
     return {
@@ -451,6 +460,108 @@ def sync_attendance_record(attendance):
         "total_sundays": total,
         "analytics_updated": True,
     }
+
+
+def sync_eligible_attendance():
+    """
+    Synchronize attendance records that have been in Neon
+    for at least 24 hours.
+
+    Pending and failed records are eligible.
+    Records are deleted only after successful Google Sheets sync.
+
+    AttendanceCheckIn records are deliberately not deleted.
+    """
+
+    cutoff_time = timezone.now() - timedelta(
+        hours=ATTENDANCE_SYNC_DELAY_HOURS
+    )
+
+    eligible_records = (
+        Attendance.objects
+        .filter(
+            check_in_time__lte=cutoff_time,
+            sync_status__in=["pending", "failed"],
+        )
+        .select_related("member", "service")
+        .order_by("check_in_time")
+    )
+
+    summary = {
+        "eligible": eligible_records.count(),
+        "synced": 0,
+        "failed": 0,
+        "deleted": 0,
+        "errors": [],
+    }
+
+    for attendance in eligible_records.iterator():
+        attendance.sync_attempts += 1
+        attendance.last_sync_error = ""
+
+        attendance.save(
+            update_fields=[
+                "sync_attempts",
+                "last_sync_error",
+            ]
+        )
+
+        try:
+            result = sync_attendance_record(attendance)
+
+            # Mark as synced before attempting deletion.
+            attendance.sync_status = "synced"
+            attendance.synced_at = timezone.now()
+            attendance.last_sync_error = ""
+
+            attendance.save(
+                update_fields=[
+                    "sync_status",
+                    "synced_at",
+                    "last_sync_error",
+                ]
+            )
+
+            # Delete only after Google Sheets reports success.
+            attendance.delete()
+
+            summary["synced"] += 1
+            summary["deleted"] += 1
+
+            logger.info(
+                "Attendance synced and deleted. "
+                "Member ID: %s, Service ID: %s, Result: %s",
+                attendance.member_id,
+                attendance.service_id,
+                result,
+            )
+
+        except Exception as exc:
+            error_message = str(exc)[:500]
+
+            attendance.sync_status = "failed"
+            attendance.last_sync_error = error_message
+
+            attendance.save(
+                update_fields=[
+                    "sync_status",
+                    "last_sync_error",
+                ]
+            )
+
+            summary["failed"] += 1
+            summary["errors"].append({
+                "attendance_id": attendance.pk,
+                "error": error_message,
+            })
+
+            logger.exception(
+                "Google Sheets attendance sync failed. "
+                "Attendance ID: %s",
+                attendance.pk,
+            )
+
+    return summary
 
 
 def test_google_connection():
