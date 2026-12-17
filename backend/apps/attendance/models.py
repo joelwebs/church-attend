@@ -1,6 +1,48 @@
-
 from django.conf import settings
 from django.db import models
+
+
+class AttendanceCheckIn(models.Model):
+    """
+    Permanent duplicate-prevention ledger.
+
+    Unlike temporary Attendance records, these records are
+    retained after successful Google Sheets synchronization.
+    """
+
+    member = models.ForeignKey(
+        "members.Member",
+        on_delete=models.PROTECT,
+        related_name="attendance_checkins",
+    )
+
+    service = models.ForeignKey(
+        "services.Service",
+        on_delete=models.PROTECT,
+        related_name="attendance_checkins",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["member", "service"],
+                name="unique_member_service_checkin",
+            )
+        ]
+
+        indexes = [
+            models.Index(
+                fields=["service", "created_at"],
+                name="checkin_service_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.member} - {self.service}"
 
 
 class Attendance(models.Model):
@@ -66,7 +108,7 @@ class Attendance(models.Model):
         blank=True,
     )
 
-    # Google Sheets synchronization metadata
+    # Google Sheets synchronization metadata.
     sync_status = models.CharField(
         max_length=20,
         choices=SYNC_STATUS,
