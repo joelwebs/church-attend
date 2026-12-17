@@ -4,9 +4,15 @@ import apiClient from "./client";
 import type {
   ChurchService,
   ServiceFormData,
-  PaginatedServices,
   GeneratedQRCode,
 } from "../types/service";
+
+export interface PaginatedServices {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: ChurchService[];
+}
 
 export async function getServices(
   search = "",
@@ -22,28 +28,16 @@ export async function getServices(
   return response.data;
 }
 
-export async function getService(id: string): Promise<ChurchService> {
-  const response = await apiClient.get<ChurchService>(
-    `/services/${id}/`
-  );
-
-  return response.data;
-}
-
 export async function createService(
   data: ServiceFormData
 ): Promise<ChurchService> {
-  const response = await apiClient.post<ChurchService>(
-    "/services/",
-    data
-  );
-
+  const response = await apiClient.post<ChurchService>("/services/", data);
   return response.data;
 }
 
 export async function updateService(
   id: string,
-  data: Partial<ServiceFormData>
+  data: ServiceFormData
 ): Promise<ChurchService> {
   const response = await apiClient.patch<ChurchService>(
     `/services/${id}/`,
@@ -53,16 +47,19 @@ export async function updateService(
   return response.data;
 }
 
-export async function openService(id: string): Promise<void> {
-  await apiClient.post(`/services/${id}/open/`);
+export async function openService(id: string) {
+  const response = await apiClient.post(`/services/${id}/open/`);
+  return response.data;
 }
 
-export async function closeService(id: string): Promise<void> {
-  await apiClient.post(`/services/${id}/close/`);
+export async function closeService(id: string) {
+  const response = await apiClient.post(`/services/${id}/close/`);
+  return response.data;
 }
 
-export async function cancelService(id: string): Promise<void> {
-  await apiClient.post(`/services/${id}/cancel/`);
+export async function cancelService(id: string) {
+  const response = await apiClient.post(`/services/${id}/cancel/`);
+  return response.data;
 }
 
 export async function generateServiceQR(
@@ -75,6 +72,7 @@ export async function generateServiceQR(
   return response.data;
 }
 
-export async function revokeServiceQR(id: string): Promise<void> {
-  await apiClient.post(`/services/${id}/revoke_qr/`);
+export async function revokeServiceQR(id: string) {
+  const response = await apiClient.post(`/services/${id}/revoke_qr/`);
+  return response.data;
 }
