@@ -573,6 +573,7 @@
     color: #b91c1c;
 }
 
+
 .service-details {
     display: flex;
     flex-direction: column;
@@ -611,6 +612,11 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
+    padding: 8px 12px;
+    border: 1px solid #dbeafe;
+    border-radius: 4px;
+    background: #eff6ff;
+    color: #1e40af;
 }
 
 .service-card-footer button:disabled {
