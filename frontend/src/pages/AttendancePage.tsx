@@ -1908,15 +1908,9 @@ export default function AttendancePage({ canAssist = true }: Props) {
                     <tr key={record.id}>
                       <td>
                         <div className="attendance-member-cell">
-                          <strong>
+                          <strong id="mem-name">
                             {record.member_name || "Unknown member"}
                           </strong>
-                          <span title={`Member ID: ${record.member}`}>
-                            ID:{" "}
-                            {record.member
-                              ? `${record.member.slice(0, 8)}…`
-                              : "—"}
-                          </span>
                         </div>
                       </td>
 
