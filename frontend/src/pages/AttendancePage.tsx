@@ -1593,7 +1593,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
               title="Filter records to this service"
             >
               <strong>{formatNumber(liveCounts[service.id])}</strong>
-              <span>retained in Neon · {service.name}</span>
+              <span>retained in Attendance List· {service.name}</span>
             </button>
           ))}
         </div>
@@ -1615,7 +1615,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
             </div>
           </div>
           <h2>{summaryValue(summary.total)}</h2>
-          <p>Currently stored in Neon</p>
+          <p>Currently Stored.</p>
         </div>
 
         <div className="attendance-summary-card">
