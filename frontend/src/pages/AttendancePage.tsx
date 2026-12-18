@@ -510,7 +510,7 @@ function BulkCheckInCard({
 
       if (response.duplicates > 0) {
         setNotice(
-          `${response.duplicates} member(s) had already been checked in. The server prevented duplicate attendance.`,
+          `${response.duplicates} member(s) had already been checked in.`,
         );
       }
 
@@ -632,7 +632,7 @@ function BulkCheckInCard({
           <WifiOff size={17} />
           <span>
             {queueCount} saved batch{queueCount === 1 ? "" : "es"} waiting to
-            be sent to the server.
+            be Saved.
           </span>
           <button
             type="button"
@@ -1593,7 +1593,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
               title="Filter records to this service"
             >
               <strong>{formatNumber(liveCounts[service.id])}</strong>
-              <span>retained in Neon · {service.name}</span>
+              <span>retained in Attendace List · {service.name}</span>
             </button>
           ))}
         </div>
