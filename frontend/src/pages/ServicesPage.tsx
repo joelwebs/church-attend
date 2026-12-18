@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   CalendarDays,
   CalendarCheck,
@@ -122,30 +122,6 @@ function getStatusLabel(status: ChurchService["status"]): string {
   return labels[status];
 }
 
-function isSunday(date: string): boolean {
-  return new Date(`${date}T12:00:00`).getDay() === 0;
-}
-
-function getFiveSundayServices(
-  services: ChurchService[]
-): ChurchService[] {
-  const today = new Date().toLocaleDateString("en-CA");
-
-  const sundayServices = services
-    .filter((service) => isSunday(service.date))
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  const upcoming = sundayServices.filter(
-    (service) => service.date >= today
-  );
-
-  const past = sundayServices
-    .filter((service) => service.date < today)
-    .sort((a, b) => b.date.localeCompare(a.date));
-
-  return [...upcoming, ...past].slice(0, 5);
-}
-
 export default function ServicesPage() {
   const [services, setServices] = useState<ChurchService[]>([]);
   const [loading, setLoading] = useState(true);
@@ -165,7 +141,8 @@ export default function ServicesPage() {
   const [qrServiceName, setQrServiceName] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
 
-  async function loadServices() {
+  // Load all service pages from the backend.
+  const loadServices = useCallback(async () => {
     setLoading(true);
     setError("");
 
@@ -175,9 +152,10 @@ export default function ServicesPage() {
 
       while (true) {
         const response = await getServices("", page);
+
         allServices.push(...response.results);
 
-        if (response.results.length < 20) {
+        if (!response.next) {
           break;
         }
 
@@ -190,28 +168,39 @@ export default function ServicesPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
+  // Defer initial loading to avoid synchronous state updates in the effect.
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadServices();
     }, 0);
 
     return () => window.clearTimeout(timeoutId);
-  }, []);
+  }, [loadServices]);
 
   const today = new Date().toLocaleDateString("en-CA");
 
-  const sundayServices = getFiveSundayServices(services);
+  // Display every service, regardless of weekday or date.
+  const filteredServices = services
+    .slice()
+    .sort((a, b) => {
+      const dateComparison = b.date.localeCompare(a.date);
 
-  const filteredServices = sundayServices.filter((service) => {
-    const term = search.trim().toLowerCase();
+      if (dateComparison !== 0) {
+        return dateComparison;
+      }
 
-    return (
-      service.name.toLowerCase().includes(term) ||
-      service.venue.toLowerCase().includes(term)
-    );
-  });
+      return b.start_time.localeCompare(a.start_time);
+    })
+    .filter((service) => {
+      const term = search.trim().toLowerCase();
+
+      return (
+        service.name.toLowerCase().includes(term) ||
+        (service.venue || "").toLowerCase().includes(term)
+      );
+    });
 
   const upcomingCount = services.filter(
     (service) =>
@@ -242,7 +231,7 @@ export default function ServicesPage() {
       date: service.date,
       start_time: service.start_time.slice(0, 5),
       end_time: service.end_time.slice(0, 5),
-      venue: service.venue,
+      venue: service.venue || "",
       attendance_start: new Date(service.attendance_start)
         .toLocaleTimeString("en-GB", {
           hour: "2-digit",
@@ -337,7 +326,9 @@ export default function ServicesPage() {
         "Are you sure you want to cancel this service?"
       );
 
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
     }
 
     setActionLoading(id);
@@ -383,7 +374,9 @@ export default function ServicesPage() {
   }
 
   function downloadQRCode() {
-    if (!qrData?.qr_code) return;
+    if (!qrData?.qr_code) {
+      return;
+    }
 
     const link = document.createElement("a");
 
@@ -425,13 +418,17 @@ export default function ServicesPage() {
   }
 
   async function handleRevokeQR() {
-    if (!qrData) return;
+    if (!qrData) {
+      return;
+    }
 
     const confirmed = window.confirm(
       "Revoke this QR code? It will no longer work."
     );
 
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
 
     setActionLoading(qrData.service_id);
     setError("");
@@ -442,6 +439,8 @@ export default function ServicesPage() {
       setQrData(null);
       setLinkCopied(false);
       setSuccess("QR code revoked successfully.");
+
+      await loadServices();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -682,8 +681,8 @@ export default function ServicesPage() {
       <section className="services-section">
         <div className="services-section-header">
           <div>
-            <h2>Sunday Services</h2>
-            <p>Showing up to five recent and upcoming Sunday services.</p>
+            <h2>All Church Services</h2>
+            <p>View and manage all scheduled, open and completed services.</p>
           </div>
 
           <Button
@@ -718,11 +717,13 @@ export default function ServicesPage() {
             <div className="empty-service-icon">
               <CalendarDays size={32} />
             </div>
-            <h2>No Sunday Services Found</h2>
+
+            <h2>No Services Found</h2>
+
             <p>
               {search
                 ? "Try searching with another name or venue."
-                : "Create a Sunday service to get started."}
+                : "Create a service to get started."}
             </p>
 
             {!search && (
