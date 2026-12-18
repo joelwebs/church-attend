@@ -1615,7 +1615,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
             </div>
           </div>
           <h2>{summaryValue(summary.total)}</h2>
-          <p>Currently stored in Neon</p>
+          <p>Currently Saved</p>
         </div>
 
         <div className="attendance-summary-card">
