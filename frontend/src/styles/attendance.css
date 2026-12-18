@@ -1081,6 +1081,10 @@
   cursor: not-allowed;
 }
 
+#mem-name{
+  text-transform: capitalize;
+}
+
 /* Bulk results */
 
 .attendance-bulk-result {
