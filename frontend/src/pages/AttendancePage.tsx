@@ -460,7 +460,7 @@ function BulkCheckInCard({
 
     if (sent > 0) {
       setNotice(
-        `Sent ${sent} saved batch${sent === 1 ? "" : "es"} to the server. Google Sheets synchronization follows the backend's 24-hour policy.`,
+        `Sent ${sent} saved batch${sent === 1 ? "" : "es"} . Google Sheets synchronization in 24-hour.`,
       );
       onDone();
     }
@@ -510,7 +510,7 @@ function BulkCheckInCard({
 
       if (response.duplicates > 0) {
         setNotice(
-          `${response.duplicates} member(s) had already been checked in. The server prevented duplicate attendance.`,
+          `${response.duplicates} member(s) had already been checked-In.`,
         );
       }
 
@@ -530,7 +530,7 @@ function BulkCheckInCard({
         setSelected([]);
 
         setNotice(
-          "No connection. These check-ins are saved on this device and will be sent to the server when you're back online. Google Sheets synchronization happens separately.",
+          "No connection. These check-ins are saved on this device and will be saved when you're back online. Google Sheets synchronization happens separately.",
         );
       } else {
         setError(getErrorMessage(err));
@@ -632,7 +632,7 @@ function BulkCheckInCard({
           <WifiOff size={17} />
           <span>
             {queueCount} saved batch{queueCount === 1 ? "" : "es"} waiting to
-            be sent to the server.
+            be sent to the Attendance list.
           </span>
           <button
             type="button"
@@ -916,7 +916,7 @@ function BulkCheckInCard({
 
       <div className="attendance-bulk-actions">
         <p>
-          Duplicate check-ins are verified by the server, including when
+          Duplicate check-ins are verified, including when
           multiple ushers are checking in members.
         </p>
 
@@ -1027,9 +1027,6 @@ function SortHeader({
 }
 
 export default function AttendancePage({ canAssist = true }: Props) {
-  // --------------------------------------------------------------------
-  // FILTERS
-  // --------------------------------------------------------------------
 
   const [initial] = useState(() => readUrl());
   const [search, setSearch] = useState(initial.get("search") ?? "");
@@ -1477,9 +1474,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
     }
   };
 
-  // --------------------------------------------------------------------
-  // DISPLAY HELPERS
-  // --------------------------------------------------------------------
 
   const hasFilters = Boolean(
     search ||
@@ -1915,7 +1909,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
                         </div>
                       </td>
 
-                      <td>{record.service_name || "—"}</td>
+                      <td>{record.service_name || "-"}</td>
                       <td>{formatDate(record.check_in_time)}</td>
                       <td>{formatTime(record.check_in_time)}</td>
 
