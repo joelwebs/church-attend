@@ -1,125 +1,164 @@
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600&display=swap");
 
 .splash-screen {
   position: fixed;
   inset: 0;
   z-index: 9999;
+
   display: flex;
   align-items: center;
   justify-content: center;
+
+  width: 100%;
   min-height: 100vh;
-  padding: 24px;
-  background: linear-gradient(145deg, #ffffff 0%, #ffffff 50%, #ffffff 100%);
-  animation: splashFadeIn 0.6s ease;
+  min-height: 100dvh;
+
+  overflow: hidden;
+  background: #1746a2;
 }
+
+.splash-reveal {
+  position: absolute;
+  inset: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 24px;
+  background: #ffffff;
+
+  clip-path: circle(0% at 50% 50%);
+
+  animation: circularReveal 2s
+    cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
 
 .splash-content {
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
-}
+  justify-content: center;
 
-.splash-image-wrapper {
-  width: 180px;
-  height: 180px;
-  margin-bottom: 20px;
-  overflow: hidden;
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
-  animation: churchFloat 3s ease-in-out infinite;
-}
-
-.splash-image {
-  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: transparent;
+  text-align: center;
 
-  /* Helps white backgrounds blend into the splash background */
-  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: contentReveal 0.85s ease-out 0.55s forwards;
 }
+
 
 .splash-title {
   margin: 0;
-  color: #172554;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -1px;
+
+  color: #1746a2;
+
+  font-family: "Bebas Neue", Impact, sans-serif;
+  font-size: clamp(42px, 8vw, 54px);
+  font-weight: 400;
+
+  letter-spacing: 2px;
+  line-height: 1.1;
+  text-align: center;
 }
+
 
 .splash-subtitle {
-  margin: 10px 0 28px;
+  margin: 12px 0 0;
+
   color: #64748b;
+
+  font-family: "Outfit", sans-serif;
   font-size: 14px;
+  font-weight: 400;
+
+  letter-spacing: 0.8px;
+  line-height: 1.5;
+  text-align: center;
 }
 
-.splash-loader {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+
+.splash-copyright {
+  position: absolute;
+  right: 16px;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 16px;
+
+  margin: 0;
+  padding: 0 8px;
+
+  color: #9ca3af;
+
+  font-family: "Outfit", sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+
+  letter-spacing: 0.5px;
+  line-height: 1.6;
+  text-align: center;
 }
 
-.splash-loader span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #2563eb;
-  animation: loaderBounce 1.2s infinite ease-in-out;
-}
 
-.splash-loader span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.splash-loader span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-.splash-loading-text {
-  margin-top: 15px;
-  color: #94a3b8;
-  font-size: 12px;
-  letter-spacing: 0.3px;
-}
-
-@keyframes churchFloat {
-  0%, 100% {
-    transform: translateY(0);
+@keyframes circularReveal {
+  from {
+    clip-path: circle(0% at 50% 50%);
   }
 
-  50% {
-    transform: translateY(-8px);
+  to {
+    clip-path: circle(150% at 50% 50%);
   }
 }
 
-@keyframes loaderBounce {
-  0%, 80%, 100% {
-    transform: scale(0.65);
-    opacity: 0.5;
-  }
 
-  40% {
-    transform: scale(1.15);
-    opacity: 1;
-  }
-}
-
-@keyframes splashFadeIn {
+@keyframes contentReveal {
   from {
     opacity: 0;
+    transform: translateY(12px) scale(0.9);
   }
 
   to {
     opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
+
+@media (max-width: 600px) {
+  .splash-title {
+    font-size: clamp(40px, 10vw, 48px);
+    letter-spacing: 1.5px;
+  }
+
+  .splash-subtitle {
+    margin-top: 10px;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+  }
+
+  .splash-copyright {
+    bottom: max(22px, env(safe-area-inset-bottom));
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .splash-title {
+    font-size: 38px;
+  }
+
+  .splash-subtitle {
+    font-size: 12px;
+  }
+}
+
+
 @media (prefers-reduced-motion: reduce) {
-  .splash-screen,
-  .splash-image-wrapper,
-  .splash-loader span {
+  .splash-reveal,
+  .splash-content {
     animation: none;
+    clip-path: none;
+    opacity: 1;
+    transform: none;
   }
 }

@@ -1,8 +1,9 @@
+
 import { useState, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   LockKeyhole,
-  Mail,
+  User,
   Eye,
   EyeOff,
   Loader2,
@@ -26,7 +27,7 @@ export default function LoginPage() {
     setError("");
 
     try {
-      await login({ username, password });
+      await login({ username: username.trim(), password });
       navigate("/dashboard", { replace: true });
     } catch (err: unknown) {
       const apiError = err as {
@@ -73,7 +74,7 @@ export default function LoginPage() {
           >
             <img
               src="/church-attend-icon.png"
-              alt="Church Attend logo"
+              alt="ChurchAssist logo"
               className="brand-logo"
             />
           </motion.div>
@@ -83,10 +84,10 @@ export default function LoginPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35, duration: 0.5 }}
           >
-            Church Attend
+            ChurchAssist
           </motion.h1>
 
-          <p>Church Attendance, made Simple.</p>
+          <p>Empowering Churches. Simplifying Ministry.</p>
         </div>
 
         <div className="login-heading">
@@ -104,7 +105,7 @@ export default function LoginPage() {
           <label htmlFor="username">Username</label>
 
           <div className="login-input">
-            <Mail size={19} />
+            <User size={19} />
 
             <input
               id="username"
@@ -159,7 +160,7 @@ export default function LoginPage() {
         </form>
 
         <p className="login-footer">
-          Church Attend © 2027
+          ChurchAssist © 2027
         </p>
       </motion.section>
     </main>
