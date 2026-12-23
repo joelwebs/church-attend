@@ -77,6 +77,7 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 14px;
+  justify-content: center;
 }
 
 .attendance-live-item {
@@ -1079,6 +1080,15 @@
 .attendance-bulk-submit:disabled {
   opacity: .5;
   cursor: not-allowed;
+}
+
+.members-eyebrow {
+    margin-top: 16px !important;
+    color: #64748b !important;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 3px;
 }
 
 #mem-name{
