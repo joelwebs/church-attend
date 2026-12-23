@@ -450,7 +450,7 @@ export default function MembersPage() {
                             <Users size={22} />
                         </div>
                         <div>
-                            <span>Members on this page</span>
+                            <span>Total Members</span>
                             <h2>{members.length}</h2>
                         </div>
                     </div>
@@ -460,7 +460,7 @@ export default function MembersPage() {
                             <UserCheck size={22} />
                         </div>
                         <div>
-                            <span>Active on this page</span>
+                            <span>Active Members</span>
                             <h2>{activeCount}</h2>
                         </div>
                     </div>
@@ -470,7 +470,7 @@ export default function MembersPage() {
                             <UserX size={22} />
                         </div>
                         <div>
-                            <span>Inactive on this page</span>
+                            <span>Inactive Members</span>
                             <h2>{inactiveCount}</h2>
                         </div>
                     </div>
