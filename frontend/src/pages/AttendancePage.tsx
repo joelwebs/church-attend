@@ -18,7 +18,6 @@ import {
   UserPlus,
   Users,
   WifiOff,
-  X,
 } from "lucide-react";
 import {
   getAttendance,
@@ -33,9 +32,7 @@ import type { ChurchService } from "../types/service";
 import BackButton from "../components/common/BackButton";
 import "../styles/attendance.css";
 
-// ======================================================================
-// HELPERS
-// ======================================================================
+
 
 const getCurrentMonth = (): string => {
   const now = new Date();
@@ -79,13 +76,13 @@ const getErrorMessage = (error: unknown): string => {
       message?: string;
       response?: {
         data?:
-        | string
-        | {
-          detail?: string;
-          message?: string;
-          error?: string;
-          [key: string]: unknown;
-        };
+          | string
+          | {
+              detail?: string;
+              message?: string;
+              error?: string;
+              [key: string]: unknown;
+            };
       };
     };
 
@@ -175,7 +172,6 @@ const downloadFile = (
   URL.revokeObjectURL(url);
 };
 
-
 type AttendanceQuery = Record<string, string | number | undefined>;
 
 const queryAttendance = (params: AttendanceQuery) =>
@@ -210,9 +206,7 @@ async function fetchAllAttendance(
   return all;
 }
 
-async function countAttendance(
-  params: AttendanceQuery = {},
-): Promise<number> {
+async function countAttendance(params: AttendanceQuery = {}): Promise<number> {
   const response = await queryAttendance({
     ...params,
     page: 1,
@@ -220,7 +214,6 @@ async function countAttendance(
   });
   return Number(response.count) || 0;
 }
-
 
 function useDebounce<T>(value: T, delay = 350): T {
   const [debounced, setDebounced] = useState(value);
@@ -234,7 +227,6 @@ function useDebounce<T>(value: T, delay = 350): T {
 }
 
 const QUEUE_KEY = "attendance.offlineQueue";
-const RECENT_KEY = "attendance.recentMembers";
 const CONFIRM_THRESHOLD = 10;
 
 interface QueuedCheckIn {
@@ -262,9 +254,12 @@ function BulkCheckInCard({
   const [memberSearch, setMemberSearch] = useState("");
   const [results, setResults] = useState<Member[]>([]);
   const [selected, setSelected] = useState<Member[]>([]);
-  const [recent, setRecent] = useState<Member[]>(() =>
-    readJson<Member[]>(RECENT_KEY, []),
-  );
+  const [allMembers, setAllMembers] = useState<Member[]>([]);
+  const [memberPage, setMemberPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
   const [serviceId, setServiceId] = useState("");
 
   const [memberLoading, setMemberLoading] = useState(false);
@@ -297,6 +292,48 @@ function BulkCheckInCard({
     : "";
 
   const serviceById = (id: string) => openServices.find((s) => s.id === id);
+
+  // Load active members, one page at a time.
+  useEffect(() => {
+    let cancelled = false;
+
+    getMembers("", memberPage)
+      .then((response) => {
+        if (cancelled) return;
+
+        const active = (response.results || []).filter(
+          (member) => member.is_active && !member.is_deleted,
+        );
+
+        setAllMembers((previous) => {
+          const ids = new Set(previous.map((member) => member.id));
+          return [...previous, ...active.filter((m) => !ids.has(m.id))];
+        });
+        setHasMore(Boolean(response.next));
+      })
+      .catch((err) => {
+        if (!cancelled) setListError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setListLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [memberPage, retryKey]);
+
+  const loadMore = () => {
+    setListLoading(true);
+    setListError("");
+    setMemberPage((current) => current + 1);
+  };
+
+  const retryList = () => {
+    setListLoading(true);
+    setListError("");
+    setRetryKey((current) => current + 1);
+  };
 
   // Search active members.
   useEffect(() => {
@@ -361,22 +398,9 @@ function BulkCheckInCard({
     setConfirming(false);
   };
 
-  const saveRecent = (members: Member[]) => {
-    const merged = [
-      ...members,
-      ...recent.filter(
-        (recentMember) =>
-          !members.some((member) => member.id === recentMember.id),
-      ),
-    ].slice(0, 8);
-
-    setRecent(merged);
-    writeJson(RECENT_KEY, merged);
-  };
-
-  const showRecent = memberSearch.trim().length < 2 && recent.length > 0;
-  const list = showRecent
-    ? recent
+  const searching = memberSearch.trim().length >= 2;
+  const list = !searching
+    ? allMembers
     : debouncedQuery.length >= 2
       ? results
       : [];
@@ -398,6 +422,16 @@ function BulkCheckInCard({
       addMembers(list);
     }
   };
+
+  const memberHint = searching
+    ? memberLoading
+      ? "Searching members..."
+      : list.length === 0
+        ? "No active members found."
+        : "Search results"
+    : listLoading
+      ? "Loading members..."
+      : "Tick members, or search by name or number.";
 
   // --------------------------------------------------------------------
   // OFFLINE QUEUE
@@ -429,8 +463,7 @@ function BulkCheckInCard({
 
           remaining.push({
             ...queue[i],
-            memberIds:
-              failedIds.length > 0 ? failedIds : queue[i].memberIds,
+            memberIds: failedIds.length > 0 ? failedIds : queue[i].memberIds,
           });
           remaining.push(...queue.slice(i + 1));
 
@@ -454,13 +487,17 @@ function BulkCheckInCard({
       }
     }
 
-    writeJson(QUEUE_KEY, remaining);
-    setQueueCount(remaining.length);
+    // Keep batches that were queued while this send was running.
+    const added = readJson<QueuedCheckIn[]>(QUEUE_KEY, []).slice(queue.length);
+    const next = [...remaining, ...added];
+
+    writeJson(QUEUE_KEY, next);
+    setQueueCount(next.length);
     flushing.current = false;
 
     if (sent > 0) {
       setNotice(
-        `Sent ${sent} saved batch${sent === 1 ? "" : "es"} . Google Sheets synchronization in 24-hour.`,
+        `Sent ${sent} saved batch${sent === 1 ? "" : "es"}. Google Sheets syncs separately.`,
       );
       onDone();
     }
@@ -473,8 +510,6 @@ function BulkCheckInCard({
     return () => window.removeEventListener("online", flushQueue);
   }, [flushQueue]);
 
-
-
   const submit = async () => {
     if (!activeServiceId || selected.length === 0) return;
 
@@ -486,6 +521,7 @@ function BulkCheckInCard({
 
     const members = selected;
     const ids = members.map((member) => member.id);
+    const sentIds = new Set(ids);
 
     try {
       const response = await bulkAssistedCheckIn(ids, activeServiceId);
@@ -497,20 +533,16 @@ function BulkCheckInCard({
           .map((item) => item.member_id),
       );
 
-      const successfulOrDuplicate = members.filter(
-        (member) => !failedIds.has(member.id),
-      );
-
-      saveRecent(successfulOrDuplicate);
-
-      // Keep only failed members selected so staff can retry them.
-      setSelected(
-        members.filter((member) => failedIds.has(member.id)),
+      // Keep failed members, and anyone ticked while this was sending.
+      setSelected((previous) =>
+        previous.filter(
+          (member) => !sentIds.has(member.id) || failedIds.has(member.id),
+        ),
       );
 
       if (response.duplicates > 0) {
         setNotice(
-          `${response.duplicates} member(s) had already been checked-In.`,
+          `${response.duplicates} member(s) had already been checked in.`,
         );
       }
 
@@ -527,10 +559,12 @@ function BulkCheckInCard({
 
         writeJson(QUEUE_KEY, queue);
         setQueueCount(queue.length);
-        setSelected([]);
+        setSelected((previous) =>
+          previous.filter((member) => !sentIds.has(member.id)),
+        );
 
         setNotice(
-          "No connection. These check-ins are saved on this device and will be saved when you're back online. Google Sheets synchronization happens separately.",
+          "No connection. These check-ins are saved on this device and will be sent when you're back online. Google Sheets synchronization happens separately.",
         );
       } else {
         setError(getErrorMessage(err));
@@ -559,8 +593,6 @@ function BulkCheckInCard({
     void submit();
   };
 
-
-
   const handleQuickEntry = async () => {
     const value = quickEntry.trim();
     if (!value) return;
@@ -579,8 +611,7 @@ function BulkCheckInCard({
           member.membership_number?.toLowerCase() === value.toLowerCase(),
       );
 
-      const match =
-        exact ?? (active.length === 1 ? active[0] : undefined);
+      const match = exact ?? (active.length === 1 ? active[0] : undefined);
 
       if (!match) {
         setError(`No single member matches "${value}".`);
@@ -616,9 +647,7 @@ function BulkCheckInCard({
           </div>
           <div>
             <h2 id="bulk-head">Bulk assisted check-in</h2>
-            <p>
-              Tick the members you want to check in for the selected service.
-            </p>
+            <p>Tick the members you want to check in for the selected service.</p>
           </div>
         </div>
 
@@ -660,9 +689,10 @@ function BulkCheckInCard({
                 const value = event.target.value;
                 setMemberSearch(value);
                 setMemberLoading(value.trim().length >= 2);
+                setResults([]);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && availableMembers[0]) {
+                if (event.key === "Enter" && searching && availableMembers[0]) {
                   event.preventDefault();
                   toggleMember(availableMembers[0], true);
                 }
@@ -671,13 +701,7 @@ function BulkCheckInCard({
           </div>
 
           <p className="attendance-member-hint" aria-live="polite">
-            {memberLoading
-              ? "Searching members..."
-              : debouncedQuery.length >= 2 && results.length === 0
-                ? "No active members found."
-                : showRecent
-                  ? "Recently checked-in members"
-                  : "Search using at least two characters."}
+            {memberHint}
           </p>
 
           {list.length > 0 && (
@@ -709,8 +733,7 @@ function BulkCheckInCard({
                   return (
                     <label
                       key={member.id}
-                      className={`attendance-member-result attendance-checkbox-result ${isSelected ? "selected" : ""
-                        }`}
+                      className={`attendance-member-result attendance-checkbox-result ${isSelected ? "selected" : ""}`}
                     >
                       <input
                         type="checkbox"
@@ -723,19 +746,41 @@ function BulkCheckInCard({
                       <span className="attendance-member-result-info">
                         <strong>{member.full_name}</strong>
                         <small>
-                          {member.membership_number ||
-                            "No membership number"}
+                          {member.membership_number || "No membership number"}
                         </small>
                       </span>
 
-                      {isSelected && (
-                        <Check size={18} aria-hidden="true" />
-                      )}
+                      {isSelected && <Check size={18} aria-hidden="true" />}
                     </label>
                   );
                 })}
               </div>
             </div>
+          )}
+
+          {!searching && listError && (
+            <div className="attendance-error" role="alert">
+              <AlertCircle size={18} />
+              <span>{listError}</span>
+              <button
+                type="button"
+                className="attendance-clear-button"
+                onClick={retryList}
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!searching && hasMore && !listError && (
+            <button
+              type="button"
+              className="attendance-clear-button"
+              onClick={loadMore}
+              disabled={listLoading}
+            >
+              {listLoading ? "Loading..." : "Load more"}
+            </button>
           )}
         </div>
 
@@ -747,6 +792,7 @@ function BulkCheckInCard({
             value={activeServiceId}
             onChange={(event) => {
               setServiceId(event.target.value);
+              setConfirming(false);
               setResult(null);
               setError("");
               setNotice("");
@@ -810,17 +856,11 @@ function BulkCheckInCard({
           )}
         </div>
 
-        {selected.length === 0 ? (
-          <p className="attendance-empty-selected">
-            No members selected. Tick members above to add them to this
-            check-in.
-          </p>
-        ) : (
-          <p className="attendance-empty-selected">
-            {selected.length} member{selected.length === 1 ? "" : "s"} selected
-            for check-in.
-          </p>
-        )}
+        <p className="attendance-empty-selected">
+          {selected.length === 0
+            ? "No members selected. Tick members above to add them to this check-in."
+            : `${selected.length} member${selected.length === 1 ? "" : "s"} selected for check-in.`}
+        </p>
       </div>
 
       {error && (
@@ -883,8 +923,7 @@ function BulkCheckInCard({
                 error?: string;
               };
 
-              const why =
-                reason.detail ?? reason.message ?? reason.error;
+              const why = reason.detail ?? reason.message ?? reason.error;
 
               return (
                 <div
@@ -898,9 +937,7 @@ function BulkCheckInCard({
                     ) : null}
                   </span>
 
-                  <span
-                    className={`attendance-bulk-status ${item.status}`}
-                  >
+                  <span className={`attendance-bulk-status ${item.status}`}>
                     {item.status === "recorded"
                       ? "Recorded"
                       : item.status === "duplicate"
@@ -916,8 +953,8 @@ function BulkCheckInCard({
 
       <div className="attendance-bulk-actions">
         <p>
-          Duplicate check-ins are verified, including when
-          multiple ushers are checking in members.
+          Duplicate check-ins are verified, including when multiple ushers are
+          checking in members.
         </p>
 
         <button
@@ -948,6 +985,9 @@ function BulkCheckInCard({
   );
 }
 
+// ======================================================================
+// PAGE
+// ======================================================================
 
 interface AttendanceSummary {
   total: number;
@@ -957,7 +997,6 @@ interface AttendanceSummary {
 }
 
 type SortKey = "check_in_time" | "member_name" | "service_name";
-type SyncCounts = { synced: number; pending: number; failed: number };
 type DateMode = "today" | "month" | "all" | "custom";
 
 const EMPTY_SUMMARY: AttendanceSummary = {
@@ -967,15 +1006,14 @@ const EMPTY_SUMMARY: AttendanceSummary = {
   pending: 0,
 };
 
-const EMPTY_SYNC: SyncCounts = { synced: 0, pending: 0, failed: 0 };
 const PAGE_SIZES = [10, 25, 50, 100];
 const LIVE_INTERVAL_MS = 20_000;
 
-const DATE_PILLS: readonly (readonly [DateMode, string])[] = [
+const DATE_OPTIONS: readonly (readonly [DateMode, string])[] = [
   ["today", "Today"],
   ["month", "This month"],
   ["all", "All time"],
-  ["custom", "Custom"],
+  ["custom", "Custom dates"],
 ];
 
 interface Props {
@@ -1016,35 +1054,25 @@ function SortHeader({
       >
         {label}
         {sortKey === field &&
-          (sortDir === "asc" ? (
-            <ArrowUp size={14} />
-          ) : (
-            <ArrowDown size={14} />
-          ))}
+          (sortDir === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />)}
       </button>
     </th>
   );
 }
 
 export default function AttendancePage({ canAssist = true }: Props) {
-
   const [initial] = useState(() => readUrl());
   const [search, setSearch] = useState(initial.get("search") ?? "");
   const [month, setMonth] = useState(
-    initial.has("month")
-      ? (initial.get("month") ?? "")
-      : getCurrentMonth(),
+    initial.has("month") ? (initial.get("month") ?? "") : getCurrentMonth(),
   );
   const [dateFrom, setDateFrom] = useState(initial.get("from") ?? "");
   const [dateTo, setDateTo] = useState(initial.get("to") ?? "");
-  const [customDates, setCustomDates] = useState(
-    () => Boolean(initial.get("from") || initial.get("to")),
+  const [customDates, setCustomDates] = useState(() =>
+    Boolean(initial.get("from") || initial.get("to")),
   );
   const [serviceFilter, setServiceFilter] = useState(
     initial.get("service") ?? "",
-  );
-  const [methodFilter, setMethodFilter] = useState(
-    initial.get("method") ?? "",
   );
   const [syncFilter, setSyncFilter] = useState(initial.get("sync") ?? "");
   const [sortKey, setSortKey] = useState<SortKey>(
@@ -1054,12 +1082,9 @@ export default function AttendancePage({ canAssist = true }: Props) {
     initial.get("dir") === "asc" ? "asc" : "desc",
   );
   const [page, setPage] = useState(Number(initial.get("page")) || 1);
-  const [pageSize, setPageSize] = useState(
-    Number(initial.get("size")) || 25,
-  );
+  const [pageSize, setPageSize] = useState(Number(initial.get("size")) || 25);
 
   const debouncedSearch = useDebounce(search);
-
 
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -1074,7 +1099,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
   const [summary, setSummary] = useState<AttendanceSummary>(EMPTY_SUMMARY);
   const [summaryError, setSummaryError] = useState(false);
-  const [syncCounts, setSyncCounts] = useState<SyncCounts>(EMPTY_SYNC);
   const [liveCounts, setLiveCounts] = useState<Record<string, number>>({});
 
   const [loading, setLoading] = useState(true);
@@ -1085,8 +1109,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [liveOn, setLiveOn] = useState(false);
   const silentRef = useRef(false);
-
-
 
   const todayStr = getToday();
   const currentMonth = getCurrentMonth();
@@ -1123,7 +1145,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
     setPage(1);
   };
 
-
   const baseParams = useMemo<AttendanceQuery>(
     () => ({
       search: debouncedSearch.trim() || undefined,
@@ -1131,16 +1152,8 @@ export default function AttendancePage({ canAssist = true }: Props) {
       date_from: dateFrom || undefined,
       date_to: dateTo || undefined,
       service: serviceFilter || undefined,
-      method: methodFilter || undefined,
     }),
-    [
-      debouncedSearch,
-      month,
-      dateFrom,
-      dateTo,
-      serviceFilter,
-      methodFilter,
-    ],
+    [debouncedSearch, month, dateFrom, dateTo, serviceFilter],
   );
 
   const listParams = useMemo<AttendanceQuery>(
@@ -1162,7 +1175,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
     if (dateFrom) params.set("from", dateFrom);
     if (dateTo) params.set("to", dateTo);
     if (serviceFilter) params.set("service", serviceFilter);
-    if (methodFilter) params.set("method", methodFilter);
     if (syncFilter) params.set("sync", syncFilter);
     if (sortKey !== "check_in_time") params.set("sort", sortKey);
     if (sortDir === "asc") params.set("dir", "asc");
@@ -1180,14 +1192,12 @@ export default function AttendancePage({ canAssist = true }: Props) {
     dateFrom,
     dateTo,
     serviceFilter,
-    methodFilter,
     syncFilter,
     sortKey,
     sortDir,
     page,
     pageSize,
   ]);
-
 
   useEffect(() => {
     let cancelled = false;
@@ -1218,9 +1228,8 @@ export default function AttendancePage({ canAssist = true }: Props) {
       } catch (err) {
         if (cancelled) return;
 
-        const status = (
-          err as { response?: { status?: number } }
-        )?.response?.status;
+        const status = (err as { response?: { status?: number } })?.response
+          ?.status;
 
         if (status === 404 && page > 1) {
           setPage(1);
@@ -1245,34 +1254,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listParams, refreshKey]);
-
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const count = (status: string) =>
-      queryAttendance({
-        ...baseParams,
-        sync_status: status,
-        page: 1,
-        page_size: 1,
-      }).then((response) => Number(response?.count) || 0);
-
-    Promise.all([count("synced"), count("pending"), count("failed")])
-      .then(([synced, pending, failed]) => {
-        if (!cancelled) {
-          setSyncCounts({ synced, pending, failed });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setSyncCounts(EMPTY_SYNC);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [baseParams, refreshKey]);
-
 
   useEffect(() => {
     let cancelled = false;
@@ -1308,7 +1289,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
     };
   }, [refreshKey]);
 
-
   useEffect(() => {
     let cancelled = false;
 
@@ -1333,7 +1313,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
     };
   }, [refreshKey]);
 
-
   const openIds = openServices.map((service) => service.id).join(",");
 
   useEffect(() => {
@@ -1345,11 +1324,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
     Promise.all(
       openIds.split(",").map((id) =>
-        queryAttendance({
-          service: id,
-          page: 1,
-          page_size: 1,
-        }).then(
+        queryAttendance({ service: id, page: 1, page_size: 1 }).then(
           (response) => [id, Number(response?.count) || 0] as const,
         ),
       ),
@@ -1376,8 +1351,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
     return () => clearInterval(timer);
   }, [liveOn]);
-
-
 
   const refresh = useCallback(
     () => setRefreshKey((current) => current + 1),
@@ -1407,16 +1380,13 @@ export default function AttendancePage({ canAssist = true }: Props) {
     setDateTo("");
     setCustomDates(false);
     setServiceFilter("");
-    setMethodFilter("");
     setSyncFilter("");
     setPage(1);
   };
 
   const toggleSort = (key: SortKey) => {
     if (key === sortKey) {
-      setSortDir((direction) =>
-        direction === "asc" ? "desc" : "asc",
-      );
+      setSortDir((direction) => (direction === "asc" ? "desc" : "asc"));
     } else {
       setSortKey(key);
       setSortDir(key === "check_in_time" ? "desc" : "asc");
@@ -1465,7 +1435,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
       downloadFile(`attendance-${getToday()}.csv`, toCsv(rows));
 
       setNotice(
-        `Exported ${all.length} retained record${all.length === 1 ? "" : "s"}.`,
+        `Exported ${all.length} saved record${all.length === 1 ? "" : "s"}.`,
       );
     } catch (err) {
       setError(getErrorMessage(err));
@@ -1474,15 +1444,13 @@ export default function AttendancePage({ canAssist = true }: Props) {
     }
   };
 
-
   const hasFilters = Boolean(
     search ||
-    dateFrom ||
-    dateTo ||
-    serviceFilter ||
-    methodFilter ||
-    syncFilter ||
-    month !== currentMonth,
+      dateFrom ||
+      dateTo ||
+      serviceFilter ||
+      syncFilter ||
+      month !== currentMonth,
   );
 
   const summaryValue = (value: number) =>
@@ -1495,9 +1463,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
       let comparison: number;
 
       if (sortKey === "member_name") {
-        comparison = (a.member_name ?? "").localeCompare(
-          b.member_name ?? "",
-        );
+        comparison = (a.member_name ?? "").localeCompare(b.member_name ?? "");
       } else if (sortKey === "service_name") {
         comparison = (a.service_name ?? "").localeCompare(
           b.service_name ?? "",
@@ -1514,37 +1480,18 @@ export default function AttendancePage({ canAssist = true }: Props) {
     return copy;
   }, [records, sortKey, sortDir]);
 
-  const syncChips: {
-    value: string;
-    label: string;
-    count: number;
-  }[] = [
-      {
-        value: "",
-        label: "All",
-        count:
-          syncCounts.synced + syncCounts.pending + syncCounts.failed,
-      },
-      { value: "synced", label: "Synced", count: syncCounts.synced },
-      { value: "pending", label: "Pending", count: syncCounts.pending },
-      { value: "failed", label: "Failed", count: syncCounts.failed },
-    ];
-
-  // --------------------------------------------------------------------
-  // RENDER
-  // --------------------------------------------------------------------
+  
 
   return (
     <div className="attendance-page">
       <BackButton />
 
+      <p className="members-eyebrow">CHURCHASSIST</p>
+
       <div className="attendance-page-header">
         <div>
           <h1>Attendance</h1>
-          <p>
-            Monitor attendance records currently retained for
-            synchronization.
-          </p>
+          <p>Monitor attendance records currently saved for google sheet synchronization.</p>
         </div>
 
         <div className="attendance-header-actions">
@@ -1567,9 +1514,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
           >
             <RefreshCw
               size={17}
-              className={
-                refreshing || loading ? "attendance-spinning" : ""
-              }
+              className={refreshing || loading ? "attendance-spinning" : ""}
             />
             <span>Refresh</span>
           </button>
@@ -1587,7 +1532,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
               title="Filter records to this service"
             >
               <strong>{formatNumber(liveCounts[service.id])}</strong>
-              <span>retained in Attendance List· {service.name}</span>
+              <span>saved in Attendance List · {service.name}</span>
             </button>
           ))}
         </div>
@@ -1609,7 +1554,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
             </div>
           </div>
           <h2>{summaryValue(summary.total)}</h2>
-          <p>Currently Stored.</p>
+          <p>Currently stored.</p>
         </div>
 
         <div className="attendance-summary-card">
@@ -1650,9 +1595,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
         <details className="attendance-collapsible attendance-bulk-toggle">
           <summary>
             <span>Assisted check-in</span>
-            <small>
-              Select multiple members using checkboxes
-            </small>
+            <small>Select multiple members using checkboxes</small>
           </summary>
 
           <BulkCheckInCard
@@ -1671,32 +1614,17 @@ export default function AttendancePage({ canAssist = true }: Props) {
             <input
               type="search"
               aria-label="Search attendance"
-              placeholder="Search member name or number"
+              placeholder="Search name or number"
               value={search}
-              onChange={(event) =>
-                change(setSearch, event.target.value)
-              }
+              onChange={(event) => change(setSearch, event.target.value)}
             />
-
-            {search && (
-              <button
-                type="button"
-                className="att-f-x"
-                aria-label="Clear search"
-                onClick={() => change(setSearch, "")}
-              >
-                <X size={15} />
-              </button>
-            )}
           </div>
 
           <select
             className="att-f-select"
             aria-label="Service"
             value={serviceFilter}
-            onChange={(event) =>
-              change(setServiceFilter, event.target.value)
-            }
+            onChange={(event) => change(setServiceFilter, event.target.value)}
           >
             <option value="">All services</option>
             {allServices.map((service) => (
@@ -1709,53 +1637,28 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
           <select
             className="att-f-select"
-            aria-label="Check-in method"
-            value={methodFilter}
-            onChange={(event) =>
-              change(setMethodFilter, event.target.value)
-            }
+            aria-label="Date"
+            value={dateMode}
+            onChange={(event) => pickDate(event.target.value as DateMode)}
           >
-            <option value="">All methods</option>
-            <option value="self">Self check-in</option>
-            <option value="assisted">Usher assisted</option>
-          </select>
-        </div>
-
-        <div className="att-f-row att-f-pills">
-          <div className="att-f-group" role="group" aria-label="Date">
-            {DATE_PILLS.map(([key, label]) => (
-              <button
-                type="button"
-                key={key}
-                className={`att-f-pill ${dateMode === key ? "active" : ""
-                  }`}
-                aria-pressed={dateMode === key}
-                onClick={() => pickDate(key)}
-              >
+            {DATE_OPTIONS.map(([key, label]) => (
+              <option key={key} value={key}>
                 {label}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
 
-          <div
-            className="att-f-group"
-            role="group"
-            aria-label="Sync status"
+          <select
+            className="att-f-select"
+            aria-label="Google Sheets status"
+            value={syncFilter}
+            onChange={(event) => change(setSyncFilter, event.target.value)}
           >
-            {syncChips.map((chip) => (
-              <button
-                type="button"
-                key={chip.value || "all"}
-                className={`att-f-pill ${syncFilter === chip.value ? "active" : ""
-                  }`}
-                aria-pressed={syncFilter === chip.value}
-                onClick={() => change(setSyncFilter, chip.value)}
-              >
-                {chip.label}
-                <span>{formatNumber(chip.count)}</span>
-              </button>
-            ))}
-          </div>
+            <option value="">Any status</option>
+            <option value="synced">Synced</option>
+            <option value="pending">Pending</option>
+            <option value="failed">Failed</option>
+          </select>
 
           {hasFilters && (
             <button
@@ -1763,7 +1666,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
               className="attendance-clear-button"
               onClick={clearFilters}
             >
-              Clear filters
+              Clear
             </button>
           )}
         </div>
@@ -1788,9 +1691,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
                 type="date"
                 value={dateTo}
                 min={dateFrom || undefined}
-                onChange={(event) =>
-                  changeDate(setDateTo, event.target.value)
-                }
+                onChange={(event) => changeDate(setDateTo, event.target.value)}
               />
             </label>
           </div>
@@ -1875,10 +1776,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="attendance-table-message">
-                    <RefreshCw
-                      size={20}
-                      className="attendance-spinning"
-                    />
+                    <RefreshCw size={20} className="attendance-spinning" />
                     <span>Loading attendance records...</span>
                   </td>
                 </tr>
@@ -1887,16 +1785,12 @@ export default function AttendancePage({ canAssist = true }: Props) {
                   <td colSpan={7} className="attendance-table-message">
                     <ClipboardList size={28} />
                     <strong>No attendance records found</strong>
-                    <span>
-                      Try changing your search or filter settings.
-                    </span>
+                    <span>Try changing your search or filter settings.</span>
                   </td>
                 </tr>
               ) : (
                 displayRecords.map((record) => {
-                  const syncStatus = getRecordSyncStatus(
-                    record.sync_status,
-                  );
+                  const syncStatus = getRecordSyncStatus(record.sync_status);
 
                   return (
                     <tr key={record.id}>
@@ -1905,7 +1799,6 @@ export default function AttendancePage({ canAssist = true }: Props) {
                           <strong id="mem-name">
                             {record.member_name || "Unknown member"}
                           </strong>
-                          
                         </div>
                       </td>
 
@@ -1915,8 +1808,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
                       <td>
                         <span
-                          className={`attendance-method-badge ${record.check_in_method || "unknown"
-                            }`}
+                          className={`attendance-method-badge ${record.check_in_method || "unknown"}`}
                         >
                           {record.check_in_method === "self"
                             ? "Self check-in"
@@ -1928,10 +1820,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
                       <td>
                         <span
-                          className={`attendance-gps-badge ${record.gps_verified
-                            ? "verified"
-                            : "not-verified"
-                            }`}
+                          className={`attendance-gps-badge ${record.gps_verified ? "verified" : "not-verified"}`}
                         >
                           {record.gps_verified ? "Verified" : "N/A"}
                         </span>
@@ -1966,9 +1855,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
           <div className="attendance-pagination-actions">
             <label className="attendance-page-size">
-              <span className="attendance-visually-hidden">
-                Rows per page
-              </span>
+              <span className="attendance-visually-hidden">Rows per page</span>
 
               <select
                 value={pageSize}
@@ -1987,9 +1874,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
             <button
               type="button"
-              onClick={() =>
-                setPage((current) => Math.max(1, current - 1))
-              }
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={!hasPrev || loading}
               aria-label="Previous page"
             >
