@@ -539,7 +539,7 @@ export default function CheckInPage() {
                         <div className="checkin-brand-icon">
                             <img src="/church.png" alt="Church Attend logo" style={{ width: 24, height: 24, objectFit: "contain" }} />
                         </div>
-                        <span>Church Attend</span>
+                        <span>CHURCH ASSIST</span>
                     </div>
 
                     <div className="checkin-status-icon error">

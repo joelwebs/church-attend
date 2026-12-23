@@ -396,7 +396,7 @@ export default function MembersPage() {
             <div className="members-header">
                 <div>
                     <BackButton fallback="/dashboard" />
-                    <p className="members-eyebrow">CHURCHATTEND</p>
+                    <p className="members-eyebrow">CHURCHASSIST</p>
 
                     <h1>
                         {showArchived ? "Archived Members" : "Church Members"}
