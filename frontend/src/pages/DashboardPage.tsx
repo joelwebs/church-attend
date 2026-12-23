@@ -1,6 +1,14 @@
+
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Users, CalendarDays, ClipboardCheck, Menu, X, Settings, LogOut } from "lucide-react";
+import {
+  Users,
+  CalendarDays,
+  ClipboardCheck,
+  Menu,
+  X,
+  Settings,
+  LogOut,
+} from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import apiClient from "../api/client";
@@ -34,6 +42,7 @@ interface Activity {
   title: string;
   detail: string;
   time: string;
+  type: "attendance" | "member" | "service";
 }
 
 interface AttendanceRecord {
@@ -64,9 +73,9 @@ const navigation = [
 ];
 
 const actions = [
-  { label: "Register member", path: "/members" },
+  { label: "Register a member", path: "/members" },
   { label: "Manage services", path: "/services" },
-  { label: "View attendance", path: "/attendance" },
+  { label: "View attendance records", path: "/attendance" },
 ];
 
 const getFullName = (user?: AuthUser | null) =>
@@ -78,48 +87,77 @@ const getFullName = (user?: AuthUser | null) =>
   "";
 
 const getInitials = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("");
-
-const getGreeting = () => {
-  const hour = new Date().getHours();
-  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-};
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
 
 async function getAllPages<T>(endpoint: string): Promise<T[]> {
   const records: T[] = [];
   let page = 1;
 
   while (true) {
-    const { data } = await apiClient.get<PaginatedResponse<T> | T[]>(endpoint, {
-      params: { page, page_size: 100 },
-    });
+    const { data } = await apiClient.get<PaginatedResponse<T> | T[]>(
+      endpoint,
+      {
+        params: { page, page_size: 100 },
+      }
+    );
 
-    if (Array.isArray(data)) return data;
+    if (Array.isArray(data)) {
+      return data;
+    }
 
     records.push(...data.results);
-    if (!data.next) return records;
+
+    if (!data.next) {
+      return records;
+    }
+
     page += 1;
   }
 }
 
+function formatActivityTime(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return date.toLocaleString("en-GH", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function DashboardPage() {
   const [menuOpen, setMenuOpen] = useState(false);
+
   const [stats, setStats] = useState({
     totalMembers: 0,
     activeMembers: 0,
     activeServices: 0,
     syncIssues: 0,
   });
+
   const [recent, setRecent] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const auth = useAuth();
-  const { user } = auth as unknown as { user?: AuthUser | null };
+  const { user } = auth as unknown as {
+    user?: AuthUser | null;
+  };
+
   const navigate = useNavigate();
 
   const fullName = getFullName(user);
-  const firstName = user?.first_name || fullName.split(" ")[0];
+
   const closeMenu = () => setMenuOpen(false);
 
   const loadDashboard = useCallback(async () => {
@@ -135,54 +173,73 @@ export default function DashboardPage() {
 
       setStats({
         totalMembers: members.length,
-        activeMembers: members.filter((m) => m.is_active && !m.is_deleted).length,
-        activeServices: services.filter((s) => s.status === "open").length,
-        syncIssues: attendance.filter((r) => r.sync_status !== "synced").length,
+        activeMembers: members.filter(
+          (member) => member.is_active && !member.is_deleted
+        ).length,
+        activeServices: services.filter(
+          (service) => service.status === "open"
+        ).length,
+        syncIssues: attendance.filter(
+          (record) => record.sync_status !== "synced"
+        ).length,
       });
 
       const activity: Activity[] = [
-        ...attendance.map((r) => ({
-          key: `attendance-${r.id}`,
-          title: r.member_name || "Unknown member",
-          detail: `Checked in to ${r.service_name || "a service"}`,
-          time: r.check_in_time,
+        ...attendance.map((record) => ({
+          key: `attendance-${record.id}`,
+          title: record.member_name || "Unknown member",
+          detail: `Checked in to ${record.service_name || "a service"
+            }`,
+          time: record.check_in_time,
+          type: "attendance" as const,
         })),
+
         ...members
-          .filter((m) => !m.is_deleted)
-          .map((m) => ({
-            key: `member-${m.id}`,
-            title: m.full_name || "New member",
+          .filter((member) => !member.is_deleted)
+          .map((member) => ({
+            key: `member-${member.id}`,
+            title: member.full_name || "New member",
             detail: "New member registered",
-            time: m.created_at || m.date_joined || "",
+            time: member.created_at || member.date_joined || "",
+            type: "member" as const,
           })),
+
         ...services.map((service) => ({
           key: `service-${service.id}`,
-          title: service.name || "Service",
-          detail: "Service created",
+          title: service.name || "Church service",
+          detail: "New service created",
           time: service.created_at || "",
+          type: "service" as const,
         })),
       ];
 
       setRecent(
         activity
           .filter((item) => !Number.isNaN(Date.parse(item.time)))
-          .sort((x, y) => Date.parse(y.time) - Date.parse(x.time))
-          .slice(0, 6),
+          .sort(
+            (a, b) =>
+              Date.parse(b.time) - Date.parse(a.time)
+          )
+          .slice(0, 6)
       );
     } catch {
-      setError("Unable to load the dashboard.");
+      setError("Unable to load the dashboard. Please try again.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => void loadDashboard(), 0);
+    const timer = setTimeout(() => {
+      void loadDashboard();
+    }, 0);
+
     return () => clearTimeout(timer);
   }, [loadDashboard]);
 
   async function handleLogout() {
     closeMenu();
+
     try {
       await auth.logout();
     } catch {
@@ -193,10 +250,30 @@ export default function DashboardPage() {
   }
 
   const statCards = [
-    { title: "Total members", value: stats.totalMembers, icon: Users, color: "blue" },
-    { title: "Active members", value: stats.activeMembers, icon: Users, color: "green" },
-    { title: "Open services", value: stats.activeServices, icon: CalendarDays, color: "orange" },
-    { title: "Waiting to sync", value: stats.syncIssues, icon: ClipboardCheck, color: "purple" },
+    {
+      title: "Total members",
+      value: stats.totalMembers,
+      icon: Users,
+      color: "blue",
+    },
+    {
+      title: "Active members",
+      value: stats.activeMembers,
+      icon: Users,
+      color: "green",
+    },
+    {
+      title: "Open services",
+      value: stats.activeServices,
+      icon: CalendarDays,
+      color: "orange",
+    },
+    {
+      title: "Waiting to sync",
+      value: stats.syncIssues,
+      icon: ClipboardCheck,
+      color: "purple",
+    },
   ];
 
   const avatar = (
@@ -208,13 +285,24 @@ export default function DashboardPage() {
   return (
     <div className="dashboard">
       {menuOpen && (
-        <button type="button" className="sidebar-overlay" aria-label="Close navigation menu" onClick={closeMenu} />
+        <button
+          type="button"
+          className="sidebar-overlay"
+          aria-label="Close navigation menu"
+          onClick={closeMenu}
+        />
       )}
 
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-brand">
           <p id="splash-title">CHURCHASSIST</p>
-          <button type="button" className="sidebar-close" onClick={closeMenu} aria-label="Close menu">
+
+          <button
+            type="button"
+            className="sidebar-close"
+            onClick={closeMenu}
+            aria-label="Close menu"
+          >
             <X size={22} />
           </button>
         </div>
@@ -226,7 +314,9 @@ export default function DashboardPage() {
               to={item.path}
               end={item.path === "/dashboard"}
               onClick={closeMenu}
-              className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+              className={({ isActive }) =>
+                `nav-item ${isActive ? "active" : ""}`
+              }
             >
               <span>{item.label}</span>
             </NavLink>
@@ -234,14 +324,24 @@ export default function DashboardPage() {
         </nav>
 
         <div className="sidebar-bottom">
-          <Link to="/settings" className="sidebar-profile" onClick={closeMenu}>
+          <Link
+            to="/settings"
+            className="sidebar-profile"
+            onClick={closeMenu}
+          >
             {avatar}
+
             <span>
               <strong>{fullName || "My profile"}</strong>
               <small>{user?.role || "View profile"}</small>
             </span>
           </Link>
-          <button type="button" className="logout-button" onClick={handleLogout}>
+
+          <button
+            type="button"
+            className="logout-button"
+            onClick={handleLogout}
+          >
             <LogOut size={18} />
             <span>Logout</span>
           </button>
@@ -262,27 +362,32 @@ export default function DashboardPage() {
 
           <p id="splash-title">CHURCHASSIST</p>
 
-          <button type="button" className="notification-button" aria-label="Settings" onClick={() => navigate("/settings")}>
+          <button
+            type="button"
+            className="notification-button"
+            aria-label="Settings"
+            onClick={() => navigate("/settings")}
+          >
             <Settings size={22} />
           </button>
         </header>
 
-        <motion.section className="hero" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-          <div>
-            <h2>
-              {getGreeting()}
-              {firstName ? `, ${firstName}` : ""}
-            </h2>
-            <p>{new Date().toLocaleDateString("en-GH", { weekday: "long", day: "numeric", month: "long" })}</p>
-          </div>
-        </motion.section>
-
         {error && (
           <div className="dashboard-error" role="alert">
-            {error}
-            <button type="button" onClick={loadDashboard}>Retry</button>
+            <span>{error}</span>
+
+            <button type="button" onClick={loadDashboard}>
+              Retry
+            </button>
           </div>
         )}
+
+        <section className="dashboard-welcome">
+          <h3>Welcome back, {fullName || "there"}!</h3>
+          <p>
+            Your central place to manage church members, services, and attendance.
+          </p>
+        </section>
 
         <section className="stats-grid">
           {statCards.map(({ title, value, icon: Icon, color }) => (
@@ -290,37 +395,65 @@ export default function DashboardPage() {
               <div className={`stat-icon ${color}`}>
                 <Icon size={23} />
               </div>
+
               <p>{title}</p>
-              <h2>{loading ? "..." : error ? "—" : value.toLocaleString()}</h2>
+
+              <h2>
+                {loading
+                  ? "..."
+                  : error
+                    ? "—"
+                    : value.toLocaleString()}
+              </h2>
             </div>
           ))}
         </section>
 
         <section className="dashboard-content">
-          <div className="content-card">
-            <h2>Recent activity</h2>
+          <div className="content-card activity-card">
+            <div className="section-heading">
+              <div>
+                <h2>Recent activity</h2>
+                <p>Latest updates across your church</p>
+              </div>
+
+              <Link to="/attendance" className="section-link">
+                View all
+              </Link>
+            </div>
+
             {loading ? (
-              <p className="empty-state">Loading...</p>
+              <p className="empty-state">Loading recent activity...</p>
             ) : recent.length === 0 ? (
-              <p className="empty-state">{error ? "Activity could not be loaded." : "No activity yet."}</p>
+              <p className="empty-state">
+                {error
+                  ? "Activity could not be loaded."
+                  : "No recent activity yet."}
+              </p>
             ) : (
               <ul className="activity-list">
                 {recent.map((item) => (
                   <li key={item.key}>
-                    <span className="avatar" aria-hidden="true">
-                      {getInitials(item.title)}
+                    <span
+                      className={`activity-icon ${item.type}`}
+                      aria-hidden="true"
+                    >
+                      {item.type === "attendance" ? (
+                        <ClipboardCheck size={19} />
+                      ) : item.type === "member" ? (
+                        <Users size={19} />
+                      ) : (
+                        <CalendarDays size={19} />
+                      )}
                     </span>
-                    <span>
+
+                    <span className="activity-details">
                       <strong>{item.title}</strong>
                       <small>{item.detail}</small>
                     </span>
+
                     <time dateTime={item.time}>
-                      {new Date(item.time).toLocaleString("en-GH", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatActivityTime(item.time)}
                     </time>
                   </li>
                 ))}
@@ -328,12 +461,22 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="content-card">
-            <h2>Quick actions</h2>
+          <div className="content-card quick-actions-card">
+            <div className="section-heading">
+              <div>
+                <h2>Quick actions</h2>
+                <p>Common tasks and shortcuts</p>
+              </div>
+            </div>
+
             <div className="quick-actions">
               {actions.map((action) => (
-                <Link key={action.path} to={action.path} className="action-button">
-                  {action.label}
+                <Link
+                  key={action.path}
+                  to={action.path}
+                  className="action-button"
+                >
+                  <span>{action.label}</span>
                 </Link>
               ))}
             </div>
