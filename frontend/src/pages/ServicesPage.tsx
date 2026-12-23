@@ -459,14 +459,14 @@ export default function ServicesPage() {
 
       <div className="page-header services-page-header">
         <div>
-          <span className="page-eyebrow">CHURCH MANAGEMENT</span>
+          <span className="page-eyebrow">CHURCHASSIST</span>
           <h1>Church Services</h1>
           <p>Schedule services and manage attendance QR codes.</p>
         </div>
 
         <Button
           className="add-service-icon"
-          leftIcon={<Plus size={18} />}
+          leftIcon={<Plus size={20} />}
           onClick={openCreateForm}
         >
           Service

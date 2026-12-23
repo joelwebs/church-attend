@@ -197,7 +197,7 @@ export default function DashboardPage() {
             alt="Church Attend"
             className="sidebar-logo"
           />
-          <h2>ChurchAttend</h2>
+          <h2>ChurchAssist</h2>
 
           <button
             type="button"

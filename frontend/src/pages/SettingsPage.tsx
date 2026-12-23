@@ -278,7 +278,7 @@ export default function SettingsPage() {
       <div className="settings-container">
         <header className="settings-header">
           <div>
-            <span className="settings-eyebrow">ADMINISTRATION</span>
+            <span className="settings-eyebrow">CHURCHASSIST</span>
             <h1>Church Settings</h1>
             <p>
               Manage your church information and attendance configuration.
