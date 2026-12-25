@@ -853,7 +853,7 @@ export default function MembersPage() {
                                         type="tel"
                                         value={formData.phone_number || ""}
                                         onChange={handleFormChange}
-                                        placeholder="e.g. 0241234567"
+                                        placeholder="0241234567"
                                     />
                                 </div>
 
