@@ -73,9 +73,10 @@ const navigation = [
 ];
 
 const actions = [
-  { label: "Register a member", path: "/members" },
-  { label: "Manage services", path: "/services" },
-  { label: "View attendance records", path: "/attendance" },
+  { label: "Register a new member", path: "/members" },
+  { label: "Add and Open Todays services", path: "/services" },
+  { label: "View attendance records Today", path: "/attendance" },
+  { label: "Update Church GPS Location", path: "/settings" },
 ];
 
 const getFullName = (user?: AuthUser | null) =>
@@ -269,7 +270,7 @@ export default function DashboardPage() {
       color: "orange",
     },
     {
-      title: "Waiting to sync",
+      title: "Saved for Google",
       value: stats.syncIssues,
       icon: ClipboardCheck,
       color: "purple",

@@ -66,6 +66,16 @@ class ServiceSerializer(serializers.ModelSerializer):
                 )
 
         return attrs
+    
+    
+    def validate_name(self,value):
+        name = value.strip()
+        if not name:
+            raise serializers.ValidationError(
+                "Service name cannot be empty."
+            )
+        return name[0].upper() + name[1:]
+        
 
 
 class ServiceQRTokenSerializer(serializers.ModelSerializer):

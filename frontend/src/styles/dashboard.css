@@ -175,7 +175,7 @@
   height: 43px;
   padding: 10px;
   border: 1px solid #e2e8f0;
-  border-radius: 9px !important;
+  border-radius: 04px !important;
   background: #fff;
   color: #475569;
   cursor: pointer;
@@ -186,7 +186,6 @@
   color: #1746a2;
 }
 
-/* Statistics */
 
 .stats-grid {
   display: grid;
@@ -279,6 +278,7 @@
 .section-heading h2 {
   margin: 0;
   color: #111827;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 17px;
   font-weight: 700;
 }
@@ -343,6 +343,7 @@
 }
 
 .dashboard-welcome h3 {
+  font-family: Arial, Helvetica, sans-serif;
   margin: 0 0 7px;
   color: #17233c;
   font-size: 18px;
@@ -415,7 +416,7 @@
 .empty-state {
   padding: 30px 12px;
   border: 1px dashed #e2e8f0;
-  border-radius: 10px;
+  border-radius: 08px;
   color: #94a3b8;
   font-size: 13px;
   text-align: center;
@@ -436,9 +437,10 @@
   gap: 12px;
   padding: 14px;
   border: 1px solid #e2e8f0;
-  border-radius: 9px;
+  border-radius: 08px;
   background: #fff;
   color: #334155;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
@@ -470,7 +472,7 @@
   margin-bottom: 20px;
   padding: 13px 16px;
   border: 1px solid #fecaca;
-  border-radius: 9px;
+  border-radius: 08px;
   background: #fef2f2;
   color: #b91c1c;
   font-size: 13px;
@@ -554,7 +556,7 @@
     height: 43px;
     flex-shrink: 0;
     border: 1px solid #e2e8f0;
-    border-radius: 9px;
+    border-radius: 04px;
     background: #fff;
     color: #172033;
     cursor: pointer;

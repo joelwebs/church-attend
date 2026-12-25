@@ -433,11 +433,11 @@ function BulkCheckInCard({
       ? "Loading members..."
       : "Tick members, or search by name or number.";
 
-  // --------------------------------------------------------------------
+  
   // OFFLINE QUEUE
   // This sends saved check-ins to the backend. Google Sheets synchronization
   // remains controlled by the backend's 24-hour eligibility rule.
-  // --------------------------------------------------------------------
+  
 
   const flushQueue = useCallback(async () => {
     if (flushing.current) return;
@@ -497,7 +497,7 @@ function BulkCheckInCard({
 
     if (sent > 0) {
       setNotice(
-        `Sent ${sent} saved batch${sent === 1 ? "" : "es"}. Google Sheets syncs separately.`,
+        `Sent ${sent} saved batch${sent === 1 ? "" : "es"}. Google Sheets will be updated separately.`,
       );
       onDone();
     }
@@ -985,9 +985,7 @@ function BulkCheckInCard({
   );
 }
 
-// ======================================================================
 // PAGE
-// ======================================================================
 
 interface AttendanceSummary {
   total: number;
@@ -1395,9 +1393,9 @@ export default function AttendancePage({ canAssist = true }: Props) {
     setPage(1);
   };
 
-  // --------------------------------------------------------------------
+ 
   // CSV EXPORT
-  // --------------------------------------------------------------------
+  
 
   const handleExport = async () => {
     setExporting(true);
@@ -1454,7 +1452,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
   );
 
   const summaryValue = (value: number) =>
-    summaryError ? "—" : formatNumber(value);
+    summaryError ? "-" : formatNumber(value);
 
   const displayRecords = useMemo(() => {
     const copy = [...records];
@@ -1532,7 +1530,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
               title="Filter records to this service"
             >
               <strong>{formatNumber(liveCounts[service.id])}</strong>
-              <span>saved in Attendance List · {service.name}</span>
+              <span>saved in Attendance List· {service.name}</span>
             </button>
           ))}
         </div>
@@ -1581,7 +1579,7 @@ export default function AttendancePage({ canAssist = true }: Props) {
 
         <div className="attendance-summary-card">
           <div className="attendance-summary-top">
-            <span>Pending sync</span>
+            <span>Pending</span>
             <div className="attendance-summary-icon orange">
               <Clock3 size={19} />
             </div>

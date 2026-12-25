@@ -58,7 +58,7 @@ class MemberSerializer(serializers.ModelSerializer):
                 "First name is required."
             )
 
-        return value
+        return value.capitalize()
 
     def validate_last_name(self, value):
         value = value.strip()
@@ -68,7 +68,7 @@ class MemberSerializer(serializers.ModelSerializer):
                 "Last name is required."
             )
 
-        return value
+        return value.capitalize()
 
     def validate_membership_number(self, value):
         if value is None:
