@@ -1,4 +1,3 @@
-
 from django.utils import timezone
 
 from rest_framework import status, viewsets
@@ -102,6 +101,28 @@ class MemberViewSet(viewsets.ModelViewSet):
                 "updated_at",
             ]
         )
+
+    @action(detail=False, methods=["get"])
+    def statistics(self, request):
+        """Return member counts across the database, not just the current page."""
+        active_members = Member.objects.filter(
+            is_deleted=False,
+            is_active=True,
+        ).count()
+
+        inactive_members = Member.objects.filter(
+            is_deleted=False,
+            is_active=False,
+        ).count()
+
+        archived_members = Member.objects.filter(is_deleted=True).count()
+
+        return Response({
+            "total_members": active_members + inactive_members,
+            "active_members": active_members,
+            "inactive_members": inactive_members,
+            "archived_members": archived_members,
+        })
 
     @action(detail=False, methods=["get"])
     def archived(self, request):
