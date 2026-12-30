@@ -5,6 +5,13 @@ import type {
   PaginatedMembers,
 } from "../types/member";
 
+export interface MemberStatistics {
+  total_members: number;
+  active_members: number;
+  inactive_members: number;
+  archived_members: number;
+}
+
 export async function getMembers(
   search = "",
   page = 1
@@ -31,6 +38,14 @@ export async function getArchivedMembers(
         page,
       },
     }
+  );
+
+  return response.data;
+}
+
+export async function getMemberStatistics(): Promise<MemberStatistics> {
+  const response = await apiClient.get<MemberStatistics>(
+    "/members/statistics/"
   );
 
   return response.data;

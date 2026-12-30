@@ -26,6 +26,7 @@ import {
 import {
     getMembers,
     getArchivedMembers,
+    getMemberStatistics,
     createMember,
     updateMember,
     deleteMember,
@@ -117,7 +118,12 @@ export default function MembersPage() {
     const [page, setPage] = useState(1);
     const [pagination, setPagination] =
         useState<PaginatedMembers | null>(null);
-    const [archivedCount, setArchivedCount] = useState(0);
+    const [statistics, setStatistics] = useState({
+        total_members: 0,
+        active_members: 0,
+        inactive_members: 0,
+        archived_members: 0,
+    });
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -152,17 +158,10 @@ export default function MembersPage() {
                 setMembers(data.results);
                 setPagination(data);
 
-                if (archived) {
-                    setArchivedCount(data.count);
-                } else {
-                    // Keep the archived statistic accurate without loading every record.
-                    try {
-                        const archivedData = await getArchivedMembers("", 1);
-                        setArchivedCount(archivedData.count);
-                    } catch {
-                        // A failure to load the archive count should not break the member list.
-                    }
-                }
+                // Statistics are calculated by the backend across the full database,
+                // independently of the current search and pagination page.
+                const stats = await getMemberStatistics();
+                setStatistics(stats);
             } catch {
                 setError("Unable to load members. Please try again.");
             } finally {
@@ -382,14 +381,6 @@ export default function MembersPage() {
         setError("");
     }
 
-    const activeCount = members.filter(
-        (member) => member.is_active
-    ).length;
-
-    const inactiveCount = members.filter(
-        (member) => !member.is_active
-    ).length;
-
     return (
         <div className="members-page">
             {/* Header */}
@@ -451,7 +442,7 @@ export default function MembersPage() {
                         </div>
                         <div>
                             <span>Total Members</span>
-                            <h2>{members.length}</h2>
+                            <h2>{statistics.total_members}</h2>
                         </div>
                     </div>
 
@@ -461,7 +452,7 @@ export default function MembersPage() {
                         </div>
                         <div>
                             <span>Active Members</span>
-                            <h2>{activeCount}</h2>
+                            <h2>{statistics.active_members}</h2>
                         </div>
                     </div>
 
@@ -471,7 +462,7 @@ export default function MembersPage() {
                         </div>
                         <div>
                             <span>Inactive Members</span>
-                            <h2>{inactiveCount}</h2>
+                            <h2>{statistics.inactive_members}</h2>
                         </div>
                     </div>
 
@@ -481,7 +472,7 @@ export default function MembersPage() {
                         </div>
                         <div>
                             <span>Archived members</span>
-                            <h2>{archivedCount}</h2>
+                            <h2>{statistics.archived_members}</h2>
                         </div>
                     </div>
                 </div>
